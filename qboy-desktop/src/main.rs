@@ -1,12 +1,9 @@
-use std::error::Error;
-
-use qboy_core::QBoy;
-
 use crate::app::QBoyApp;
 
 use eframe::egui;
 
 mod app;
+mod debug;
 mod windows;
 
 fn main() -> eframe::Result {
@@ -14,7 +11,9 @@ fn main() -> eframe::Result {
     // boy.exec_cpu_test_rom(1);
 
     let native_options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([720.0, 720.0]), // Set default window size
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size([1280.0, 720.0])
+            .with_maximized(true),
         ..Default::default()
     };
 

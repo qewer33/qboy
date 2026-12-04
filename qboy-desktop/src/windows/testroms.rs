@@ -1,6 +1,8 @@
 use eframe::egui;
 use qboy_core::QBoy;
 
+use crate::{app::QBoyAppAction, windows::Window};
+
 const ROMS: [&str; 11] = [
     "01-special.gb",
     "02-interrupts.gb",
@@ -29,13 +31,20 @@ impl Default for TestRomsWindow {
     }
 }
 
-impl TestRomsWindow {
-    pub fn show(&mut self, ctx: &egui::Context, boy: &QBoy) {
+impl Window for TestRomsWindow {
+    fn show(
+        &mut self,
+        ctx: &egui::Context,
+        _boy: &QBoy,
+        _debug: &crate::debug::DebugState,
+    ) -> Option<QBoyAppAction> {
         if !self.open {
-            return;
+            return None;
         }
 
-        egui::Window::new("Test ROMs")
+        let mut action: Option<QBoyAppAction> = None;
+
+        egui::Window::new("💾 Test ROMs")
             .open(&mut self.open)
             .auto_sized()
             .show(ctx, |ui| {
@@ -48,8 +57,14 @@ impl TestRomsWindow {
                                 ui.selectable_value(&mut self.selected_rom, idx, *rom_name);
                             }
                         });
-                    if ui.button("Load").clicked() {}
+                    if ui.button("➜]  Load").clicked() {
+                        action = Some(QBoyAppAction::LoadTestROM(
+                            ROMS[self.selected_rom].to_string(),
+                        ));
+                    }
                 });
             });
+
+        return action;
     }
 }

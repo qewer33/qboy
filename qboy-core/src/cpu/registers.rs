@@ -3,7 +3,7 @@ use crate::mem::Mem;
 /// DMG-CPU registers.
 ///
 /// ref: https://gbdev.io/pandocs/CPU_Registers_and_Flags.htmladd
-#[derive(Default)]
+#[derive(Default, Copy, Clone)]
 pub struct Registers {
     pub a: u8,
     pub f: u8,
@@ -59,6 +59,13 @@ impl Registers {
         )
     }
 
+    pub fn log_state_nomem(&self) -> String {
+        format!(
+            "A:{:02X} F:{:02X} B:{:02X} C:{:02X} D:{:02X} E:{:02X} H:{:02X} L:{:02X} SP:{:02X} PC:{:04X}",
+            self.a, self.f, self.b, self.c, self.d, self.e, self.h, self.l, self.sp, self.pc
+        )
+    }
+
     // pair helpers
     pub fn af(&self) -> u16 {
         (self.a as u16) << 8 | self.f as u16
@@ -66,7 +73,7 @@ impl Registers {
 
     pub fn set_af(&mut self, val: u16) {
         self.a = (val >> 8) as u8;
-        self.f = val as u8; // as u8 keeps the low byte
+        self.f = (val as u8) & 0xF0; // mas off low bits (they don't exist in f)
     }
 
     pub fn bc(&self) -> u16 {
@@ -75,7 +82,7 @@ impl Registers {
 
     pub fn set_bc(&mut self, val: u16) {
         self.b = (val >> 8) as u8;
-        self.c = val as u8; // as u8 keeps the low byte
+        self.c = val as u8;
     }
 
     pub fn de(&self) -> u16 {

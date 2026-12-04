@@ -1,12 +1,27 @@
-use crate::windows::{cpu::CpuWindow, testroms::TestRomsWindow};
+use qboy_core::QBoy;
 
-mod cpu;
-mod memview;
-mod serial;
-mod testroms;
+use crate::{
+    app::QBoyAppAction,
+    debug::DebugState,
+    windows::{
+        cartridge::CartridgeWindow, cpu::CpuWindow, logs::LogsWindow, memview::MemViewWindow,
+        serial::SerialWindow, testroms::TestRomsWindow, trace::TraceWindow,
+    },
+};
 
-#[derive(Default)]
-pub struct Windows {
-    pub cpu_window: CpuWindow,
-    pub test_roms_window: TestRomsWindow,
+pub mod cartridge;
+pub mod cpu;
+pub mod logs;
+pub mod memview;
+pub mod serial;
+pub mod testroms;
+pub mod trace;
+
+pub trait Window {
+    fn show(
+        &mut self,
+        ctx: &egui::Context,
+        boy: &QBoy,
+        debug: &DebugState,
+    ) -> Option<QBoyAppAction>;
 }

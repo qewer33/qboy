@@ -1,53 +1,58 @@
-use std::fs;
+use std::fmt::Display;
 
-use crate::{
-    bus::Bus,
-    cpu::{Cpu, registers::Registers},
-    mem::FlatMem,
-};
+use crate::{bus::Bus, cpu::Cpu};
 
-pub struct QBoy {
-    cpu: Cpu,
-    bus: Bus,
+pub type QBoyResult<T> = Result<T, QBoyErr>;
+
+pub enum QBoyErr {
+    UnimplementedOpcode(u8),
+    UnimplementedPrefixOpcode(u8),
 }
 
-impl QBoy {
-    pub fn new() -> Self {
+impl Display for QBoyErr {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            QBoyErr::UnimplementedOpcode(opcode) => {
+                write!(f, "Unimplemented Opcode: 0x{:02X}", opcode)
+            }
+            QBoyErr::UnimplementedPrefixOpcode(opcode) => {
+                write!(f, "Unimplemented 0xCB Prefix Opcode: 0x{:02X}", opcode)
+            }
+        }
+    }
+}
+
+pub struct QBoy {
+    pub cpu: Cpu,
+    pub bus: Bus,
+}
+
+impl Default for QBoy {
+    fn default() -> Self {
         Self {
             cpu: Cpu::new(),
             bus: Bus::default(),
         }
     }
+}
 
-    pub fn exec_cpu_test_rom(&mut self, romc: usize) {
-        const ROMS: [&str; 11] = [
-            "01-special.gb",
-            "02-interrupts.gb",
-            "03-op sp,hl.gb",
-            "04-op r,imm.gb",
-            "05-op rp.gb",
-            "06-ld r,r.gb",
-            "07-jr,jp,call,ret,rst.gb",
-            "08-misc instrs.gb",
-            "09-op r,r.gb",
-            "10-bit ops.gb",
-            "11-op a,(hl).gb",
-        ];
+impl QBoy {
+    pub fn new() -> Self {
+        QBoy::default()
+    }
 
-        let rom_path = format!("./roms/tests/{}", ROMS[romc - 1]);
-        let rom = fs::read(rom_path).unwrap();
+    pub fn step_cpu(&mut self) -> QBoyResult<u8> {
+        // step CPU
+        let mcycles = self.cpu.step(&mut self.bus)?;
 
-        let mut cpu = Cpu::new();
-        cpu.regs = Registers::after_boot();
+        Ok(mcycles)
+    }
 
-        let mut mem = FlatMem::new();
-        mem.load(0, rom.as_slice());
+    pub fn serial_out(&self) -> Vec<u8> {
+        self.bus.serial.out.clone()
+    }
 
-        println!("{}", cpu.regs.log_state(&mem));
-
-        while !cpu.halted {
-            cpu.step(&mut mem);
-            println!("{}", cpu.regs.log_state(&mem));
-        }
+    pub fn serial_flush(&mut self) {
+        self.bus.serial.out = vec![];
     }
 }

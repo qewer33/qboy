@@ -1,0 +1,84 @@
+use crate::mem::Mem;
+
+/// the hardware timer
+///
+/// ref: https://gbdev.io/pandocs/Timer_and_Divider_Registers.html
+#[derive(Default)]
+pub struct Timer {
+    pub irq: bool, // interrupt flag
+    pub div: u8,
+    pub tima: u8,
+    pub tma: u8,
+    pub tac: u8,
+    cnt: u16,    // internal 16-bit counter
+    p_bit: bool, // bit tracker for falling edge detection
+}
+
+impl Timer {
+    pub fn run(&mut self, tcycles: u16) {
+        for _ in 0..tcycles {
+            // increment internal counter
+            self.cnt = self.cnt.wrapping_add(1);
+            // get the upper byte to div
+            self.div = (self.cnt >> 8) as u8;
+            // handle falling edge
+            self.update_edge();
+        }
+    }
+
+    fn update_edge(&mut self) {
+        // get bit pos and current bit
+        let bit_pos = match self.tac & 0x03 {
+            0 => 9, // 1024
+            1 => 3, // 16
+            2 => 5, // 64
+            3 => 7, // 256
+            _ => unreachable!(),
+        };
+        // timer enabled and counter bit 1
+        let c_bit = (self.tac & 0x04 != 0) && ((self.cnt >> bit_pos) & 1 != 0);
+
+        // update tima on edge
+        if self.p_bit && !c_bit {
+            let (ntima, ovf) = self.tima.overflowing_add(1);
+            // reload tma if overflow
+            if ovf {
+                self.tima = self.tma;
+                self.irq = true;
+            } else {
+                self.tima = ntima;
+            }
+        }
+
+        self.p_bit = c_bit;
+    }
+}
+
+impl Mem for Timer {
+    fn read(&self, addr: u16) -> u8 {
+        match addr {
+            0xFF04 => self.div,
+            0xFF05 => self.tima,
+            0xFF06 => self.tma,
+            0xFF07 => self.tac | 0xF8,
+            _ => 0xFF,
+        }
+    }
+
+    fn write(&mut self, addr: u16, val: u8) {
+        match addr {
+            0xFF04 => {
+                self.cnt = 0;
+                self.div = 0;
+                self.update_edge();
+            }
+            0xFF05 => self.tima = val,
+            0xFF06 => self.tma = val,
+            0xFF07 => {
+                self.tac = val & 0x07;
+                self.update_edge();
+            }
+            _ => {}
+        }
+    }
+}
