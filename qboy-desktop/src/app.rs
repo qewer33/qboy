@@ -100,12 +100,24 @@ impl QBoyApp {
                     QBoyAppAction::LoadTestROM(test_rom) => {
                         let rom_path = format!("./roms/tests/{test_rom}");
                         let rom = fs::read(rom_path).unwrap();
-                        self.boy.bus.cartridge = Cartridge::from_bytes(rom);
+
+                        match Cartridge::from_bytes(rom) {
+                            Ok(cartridge) => self.boy.bus.cartridge = cartridge,
+                            Err(err) => self
+                                .debug
+                                .log(DebugLogLevel::Error, format!("QBoy: {}", err)),
+                        }
                         self.boy.serial_flush();
                     }
                     QBoyAppAction::LoadCartridge(path) => {
                         let rom = fs::read(path).unwrap();
-                        self.boy.bus.cartridge = Cartridge::from_bytes(rom);
+
+                        match Cartridge::from_bytes(rom) {
+                            Ok(cartridge) => self.boy.bus.cartridge = cartridge,
+                            Err(err) => self
+                                .debug
+                                .log(DebugLogLevel::Error, format!("QBoy: {}", err)),
+                        }
                         self.boy.serial_flush();
                     }
                     QBoyAppAction::UnloadCartridge => {

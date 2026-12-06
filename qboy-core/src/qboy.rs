@@ -7,6 +7,8 @@ pub type QBoyResult<T> = Result<T, QBoyErr>;
 pub enum QBoyErr {
     UnimplementedOpcode(u8),
     UnimplementedPrefixOpcode(u8),
+    UnsupportedMBCType(u8),
+    UnknownCartridgeRAMSize(u8),
 }
 
 impl Display for QBoyErr {
@@ -17,6 +19,12 @@ impl Display for QBoyErr {
             }
             QBoyErr::UnimplementedPrefixOpcode(opcode) => {
                 write!(f, "Unimplemented 0xCB Prefix Opcode: 0x{:02X}", opcode)
+            }
+            QBoyErr::UnsupportedMBCType(mbc) => {
+                write!(f, "Unsupported MBC Type: 0x{:02X}", mbc)
+            }
+            QBoyErr::UnknownCartridgeRAMSize(size) => {
+                write!(f, "Unknown Cartridge RAM Size: 0x{:02X}", size)
             }
         }
     }
