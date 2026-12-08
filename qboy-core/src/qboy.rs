@@ -1,6 +1,6 @@
 use std::fmt::Display;
 
-use crate::{bus::Bus, cpu::Cpu};
+use crate::{bus::Bus, cpu::Cpu, ppu::Ppu};
 
 pub type QBoyResult<T> = Result<T, QBoyErr>;
 
@@ -54,6 +54,11 @@ impl QBoy {
         let mcycles = self.cpu.step(&mut self.bus)?;
 
         Ok(mcycles)
+    }
+
+    pub fn reset(&mut self) {
+        self.cpu.reset();
+        self.bus.ppu = Ppu::default();
     }
 
     pub fn serial_out(&self) -> Vec<u8> {

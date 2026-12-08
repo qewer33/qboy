@@ -4,6 +4,7 @@ use eframe::egui;
 
 mod app;
 mod debug;
+mod widgets;
 mod windows;
 
 fn main() -> eframe::Result {

@@ -1,5 +1,6 @@
-use crate::{cartridge::Cartridge, mem::Mem, ppu::Ppu, serial::Serial, timer::Timer};
+use crate::{cartridge::Cartridge, dma::Dma, mem::Mem, ppu::Ppu, serial::Serial, timer::Timer};
 
+#[derive(Clone, Copy)]
 pub enum Interrupt {
     VBlank,
     Stat,
@@ -15,6 +16,7 @@ pub struct Bus {
     pub ppu: Ppu,
     pub serial: Serial,
     pub timer: Timer,
+    pub dma: Dma,
     pub ie: u8,    // interrupt enable register
     pub iflag: u8, // interrupt flag register
     wram: [u8; 0x2000],
@@ -29,6 +31,7 @@ impl Default for Bus {
             ppu: Ppu::default(),
             serial: Serial::default(),
             timer: Timer::default(),
+            dma: Dma::default(),
             wram: [0; 0x2000],
             hram: [0; 0x7F],
             ie: 0,
@@ -41,10 +44,21 @@ impl Default for Bus {
 impl Bus {
     pub fn step(&mut self, tcycles: u16) {
         // timer
-        self.timer.run(tcycles);
-        if self.timer.irq {
-            self.raise_interrupt(crate::bus::Interrupt::Timer);
-            self.timer.irq = false;
+        self.timer.step(tcycles);
+        if let Some(irq) = self.timer.irq {
+            self.raise_interrupt(irq);
+            self.timer.irq = None;
+        }
+
+        // ppu
+        self.ppu.step(tcycles);
+        if let Some(irq) = self.ppu.irq.0 {
+            self.raise_interrupt(irq);
+            self.ppu.irq.0 = None;
+        }
+        if let Some(irq) = self.ppu.irq.1 {
+            self.raise_interrupt(irq);
+            self.ppu.irq.1 = None;
         }
     }
 
@@ -78,11 +92,14 @@ impl Mem for Bus {
             0xFE00..=0xFE9F => self.ppu.read(addr),
             // interrupt flag register
             0xFF0F => self.iflag | 0xE0,
-            0xFF44 => 0x90, // HACK: LY reg hack for test rom pass
             // serial
             0xFF01 | 0xFF02 => self.serial.read(addr),
             // timer
             0xFF04..=0xFF07 => self.timer.read(addr),
+            // ppu dma
+            0xFF46 => 0xFF,
+            // ppu internal registers
+            0xFF40..=0xFF4B => self.ppu.read(addr),
             // IO registers (temp)
             // 0xFF00..=0xFF7F => self.temp_io[addr as usize - 0xFF00],
             // hram
@@ -114,6 +131,15 @@ impl Mem for Bus {
             0xFF01 | 0xFF02 => self.serial.write(addr, val),
             // timer
             0xFF04..=0xFF07 => self.timer.write(addr, val),
+            // ppu dma
+            0xFF46 => {
+                let src_addr = val as u16 * 0x100;
+                for a in 0..0xA0 {
+                    self.write(0xFE00 + a, self.read(src_addr + a));
+                }
+            }
+            // ppu internal registers
+            0xFF40..=0xFF4B => self.ppu.write(addr, val),
             // IO registers (temp)
             // 0xFF00..=0xFF7F => self.temp_io[addr as usize - 0xFF00] = val,
             // hram

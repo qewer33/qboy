@@ -1,11 +1,11 @@
-use crate::mem::Mem;
+use crate::{bus::Interrupt, mem::Mem};
 
 /// the hardware timer
 ///
 /// ref: https://gbdev.io/pandocs/Timer_and_Divider_Registers.html
 #[derive(Default)]
 pub struct Timer {
-    pub irq: bool, // interrupt flag
+    pub irq: Option<Interrupt>, // interrupt flag
     pub div: u8,
     pub tima: u8,
     pub tma: u8,
@@ -15,7 +15,7 @@ pub struct Timer {
 }
 
 impl Timer {
-    pub fn run(&mut self, tcycles: u16) {
+    pub fn step(&mut self, tcycles: u16) {
         for _ in 0..tcycles {
             // increment internal counter
             self.cnt = self.cnt.wrapping_add(1);
@@ -44,7 +44,7 @@ impl Timer {
             // reload tma if overflow
             if ovf {
                 self.tima = self.tma;
-                self.irq = true;
+                self.irq = Some(Interrupt::Timer); // raise interrupt
             } else {
                 self.tima = ntima;
             }

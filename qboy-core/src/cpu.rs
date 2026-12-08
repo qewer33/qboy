@@ -38,7 +38,7 @@ impl Cpu {
         }
     }
 
-    /// reset the cou
+    /// reset the cpu
     pub fn reset(&mut self) {
         self.regs = Registers::after_boot();
     }

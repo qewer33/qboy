@@ -1,16 +1,11 @@
-use std::{
-    collections::VecDeque,
-    fs,
-    path::{Path, PathBuf},
-};
+use std::{fs, path::PathBuf};
 
 use eframe::egui;
-use qboy_core::{
-    QBoy, cartridge::Cartridge, cpu::registers::Registers, mem::Mem, qboy::QBoyResult,
-};
+use qboy_core::{QBoy, cartridge::Cartridge, mem::Mem, qboy::QBoyResult};
 
 use crate::{
     debug::{DebugLogLevel, DebugState, Trace},
+    widgets::{Widget, lcd::Lcd},
     windows::{
         Window, cartridge::CartridgeWindow, cpu::CpuWindow, logs::LogsWindow,
         memview::MemViewWindow, serial::SerialWindow, testroms::TestRomsWindow, trace::TraceWindow,
@@ -32,7 +27,9 @@ pub enum QBoyAppAction {
 pub struct QBoyApp {
     windows: Vec<Box<dyn Window>>,
     debug: DebugState,
+    debug_mode: bool,
     boy: QBoy,
+    lcd: Lcd,
 }
 
 impl Default for QBoyApp {
@@ -48,7 +45,9 @@ impl Default for QBoyApp {
                 Box::new(MemViewWindow::default()),
             ],
             debug: DebugState::default(),
+            debug_mode: false,
             boy: QBoy::default(),
+            lcd: Lcd::default(),
         }
     }
 }
@@ -57,12 +56,58 @@ impl eframe::App for QBoyApp {
     fn ui(&mut self, ui: &mut eframe::egui::Ui, frame: &mut eframe::Frame) {
         let mut actions: Vec<Option<QBoyAppAction>> = vec![];
 
-        // central panel
-        egui::CentralPanel::default().show_inside(ui, |ui| {});
+        // update LCD texture if boy frame ready
+        if self.boy.bus.ppu.frame_ready {
+            self.lcd.update_texture(&ui, self.boy.bus.ppu.framebuf);
+            self.boy.bus.ppu.frame_ready = false;
+        }
 
-        // display windows
-        for window in self.windows.iter_mut() {
-            actions.push(window.show(ui, &mut self.boy, &mut self.debug));
+        // top toolbar
+        egui::Panel::top("top_toolbar").show(ui, |ui| {
+            ui.horizontal(|ui| {
+                if ui
+                    .add_enabled(!self.debug.running, egui::Button::new("▶ Run"))
+                    .clicked()
+                {
+                    actions.push(Some(QBoyAppAction::RunBoy));
+                }
+                if ui
+                    .add_enabled(self.debug.running, egui::Button::new("⏹ Stop"))
+                    .clicked()
+                {
+                    actions.push(Some(QBoyAppAction::StopBoy));
+                }
+                if ui
+                    .add_enabled(!self.debug.running, egui::Button::new("🔄 Reset"))
+                    .clicked()
+                {
+                    actions.push(Some(QBoyAppAction::ResetBoy));
+                }
+                ui.separator();
+                if ui
+                    .add_enabled(!self.debug.running, egui::Button::new("➜] Load ROM"))
+                    .clicked()
+                {
+                    let path = rfd::FileDialog::new().pick_file();
+                    if let Some(path) = path {
+                        actions.push(Some(QBoyAppAction::LoadCartridge(path)));
+                    }
+                }
+                ui.separator();
+                ui.checkbox(&mut self.debug_mode, "Debug mode");
+            });
+        });
+
+        // central panel
+        egui::CentralPanel::default().show(ui, |ui| {
+            self.lcd.show(ui, &self.boy);
+        });
+
+        // display debug windows
+        if self.debug_mode {
+            for window in self.windows.iter_mut() {
+                actions.push(window.show(ui, &mut self.boy, &mut self.debug));
+            }
         }
 
         self.apply_actions(actions);
@@ -95,7 +140,7 @@ impl QBoyApp {
                         }
                     },
                     QBoyAppAction::ResetBoy => {
-                        self.boy.cpu.reset();
+                        self.boy.reset();
                     }
                     QBoyAppAction::LoadTestROM(test_rom) => {
                         let rom_path = format!("./roms/tests/{test_rom}");
@@ -172,10 +217,10 @@ impl QBoyApp {
         Trace {
             opcode: self.boy.bus.read(self.boy.cpu.regs.pc),
             post_opcode: [
-                self.boy.bus.read(self.boy.cpu.regs.pc + 1),
-                self.boy.bus.read(self.boy.cpu.regs.pc + 2),
-                self.boy.bus.read(self.boy.cpu.regs.pc + 3),
-                self.boy.bus.read(self.boy.cpu.regs.pc + 4),
+                self.boy.bus.read(self.boy.cpu.regs.pc.wrapping_add(1)),
+                self.boy.bus.read(self.boy.cpu.regs.pc.wrapping_add(2)),
+                self.boy.bus.read(self.boy.cpu.regs.pc.wrapping_add(3)),
+                self.boy.bus.read(self.boy.cpu.regs.pc.wrapping_add(4)),
             ],
             regs: self.boy.cpu.regs.clone(),
         }

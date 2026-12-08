@@ -1,13 +1,6 @@
 use qboy_core::QBoy;
 
-use crate::{
-    app::QBoyAppAction,
-    debug::DebugState,
-    windows::{
-        cartridge::CartridgeWindow, cpu::CpuWindow, logs::LogsWindow, memview::MemViewWindow,
-        serial::SerialWindow, testroms::TestRomsWindow, trace::TraceWindow,
-    },
-};
+use crate::{app::QBoyAppAction, debug::DebugState};
 
 pub mod cartridge;
 pub mod cpu;
