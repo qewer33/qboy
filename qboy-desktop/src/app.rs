@@ -1,14 +1,22 @@
 use std::{fs, path::PathBuf};
 
 use eframe::egui;
-use qboy_core::{QBoy, cartridge::Cartridge, mem::Mem, qboy::QBoyResult};
+use egui::Key;
+use qboy_core::{
+    QBoy,
+    cartridge::Cartridge,
+    mem::Mem,
+    qboy::{QBoyJoypadButton, QBoyResult},
+};
 
 use crate::{
     debug::{DebugLogLevel, DebugState, Trace},
-    widgets::{Widget, lcd::Lcd},
+    input::InputState,
+    widgets::{Widget, lcd::Lcd, toolbar::Toolbar},
     windows::{
         Window, cartridge::CartridgeWindow, cpu::CpuWindow, logs::LogsWindow,
-        memview::MemViewWindow, serial::SerialWindow, testroms::TestRomsWindow, trace::TraceWindow,
+        memview::MemViewWindow, ppu::PpuWindow, serial::SerialWindow, testroms::TestRomsWindow,
+        trace::TraceWindow,
     },
 };
 
@@ -27,9 +35,10 @@ pub enum QBoyAppAction {
 pub struct QBoyApp {
     windows: Vec<Box<dyn Window>>,
     debug: DebugState,
-    debug_mode: bool,
+    input: InputState,
     boy: QBoy,
     lcd: Lcd,
+    toolbar: Toolbar,
 }
 
 impl Default for QBoyApp {
@@ -43,85 +52,58 @@ impl Default for QBoyApp {
                 Box::new(LogsWindow::default()),
                 Box::new(TraceWindow::default()),
                 Box::new(MemViewWindow::default()),
+                Box::new(PpuWindow::default()),
             ],
             debug: DebugState::default(),
-            debug_mode: false,
+            input: InputState::default(),
             boy: QBoy::default(),
             lcd: Lcd::default(),
+            toolbar: Toolbar::default(),
         }
     }
 }
 
 impl eframe::App for QBoyApp {
-    fn ui(&mut self, ui: &mut eframe::egui::Ui, frame: &mut eframe::Frame) {
-        let mut actions: Vec<Option<QBoyAppAction>> = vec![];
-
-        // update LCD texture if boy frame ready
-        if self.boy.bus.ppu.frame_ready {
-            self.lcd.update_texture(&ui, self.boy.bus.ppu.framebuf);
-            self.boy.bus.ppu.frame_ready = false;
-        }
-
-        // top toolbar
-        egui::Panel::top("top_toolbar").show(ui, |ui| {
-            ui.horizontal(|ui| {
-                if ui
-                    .add_enabled(!self.debug.running, egui::Button::new("▶ Run"))
-                    .clicked()
-                {
-                    actions.push(Some(QBoyAppAction::RunBoy));
-                }
-                if ui
-                    .add_enabled(self.debug.running, egui::Button::new("⏹ Stop"))
-                    .clicked()
-                {
-                    actions.push(Some(QBoyAppAction::StopBoy));
-                }
-                if ui
-                    .add_enabled(!self.debug.running, egui::Button::new("🔄 Reset"))
-                    .clicked()
-                {
-                    actions.push(Some(QBoyAppAction::ResetBoy));
-                }
-                ui.separator();
-                if ui
-                    .add_enabled(!self.debug.running, egui::Button::new("➜] Load ROM"))
-                    .clicked()
-                {
-                    let path = rfd::FileDialog::new().pick_file();
-                    if let Some(path) = path {
-                        actions.push(Some(QBoyAppAction::LoadCartridge(path)));
-                    }
-                }
-                ui.separator();
-                ui.checkbox(&mut self.debug_mode, "Debug mode");
-            });
-        });
-
-        // central panel
-        egui::CentralPanel::default().show(ui, |ui| {
-            self.lcd.show(ui, &self.boy);
-        });
-
-        // display debug windows
-        if self.debug_mode {
-            for window in self.windows.iter_mut() {
-                actions.push(window.show(ui, &mut self.boy, &mut self.debug));
-            }
-        }
+    fn ui(&mut self, ui: &mut eframe::egui::Ui, _frame: &mut eframe::Frame) {
+        let actions = self.display_ui(ui);
 
         self.apply_actions(actions);
 
         self.run_boy();
 
-        // continous mode if running
         if self.debug.running {
-            ui.request_repaint();
+            self.handle_input(ui);
+            self.update_lcd(ui);
+
+            ui.request_repaint(); // continous mode
         }
     }
 }
 
 impl QBoyApp {
+    fn display_ui(&mut self, ui: &mut egui::Ui) -> Vec<Option<QBoyAppAction>> {
+        let mut actions: Vec<Option<QBoyAppAction>> = vec![];
+
+        // top toolbar
+        egui::Panel::top("top_toolbar").show(ui, |ui| {
+            actions.push(self.toolbar.show(ui, &self.boy, &self.debug))
+        });
+
+        // central panel
+        egui::CentralPanel::default().show(ui, |ui| {
+            self.lcd.show(ui, &self.boy, &self.debug);
+        });
+
+        // display debug windows
+        if self.toolbar.debug_mode {
+            for window in self.windows.iter_mut() {
+                actions.push(window.show(ui, &mut self.boy, &mut self.debug));
+            }
+        }
+
+        actions
+    }
+
     fn apply_actions(&mut self, actions: Vec<Option<QBoyAppAction>>) {
         for action in actions {
             if let Some(action) = action {
@@ -223,6 +205,46 @@ impl QBoyApp {
                 self.boy.bus.read(self.boy.cpu.regs.pc.wrapping_add(4)),
             ],
             regs: self.boy.cpu.regs.clone(),
+        }
+    }
+
+    fn update_lcd(&mut self, ui: &egui::Ui) {
+        if self.boy.bus.ppu.frame_ready {
+            self.lcd.update_texture(&ui, self.boy.bus.ppu.framebuf);
+            self.boy.bus.ppu.frame_ready = false;
+        }
+    }
+
+    fn handle_input(&mut self, ui: &mut egui::Ui) {
+        // read and apply keyboard inputs
+        ui.input(|i| {
+            for (key, button) in &self.input.keyboard_map {
+                if i.key_pressed(*key) {
+                    self.boy.press_joypad_button(*button);
+                }
+                if i.key_released(*key) {
+                    self.boy.release_joypad_button(*button);
+                }
+            }
+        });
+
+        // read and apply gamepad input
+        while let Some(gilrs::Event { event, .. }) = self.input.gilrs.next_event() {
+            for (key, button) in &self.input.gamepad_map {
+                match event {
+                    gilrs::EventType::ButtonPressed(event_key, _) => {
+                        if *key == event_key {
+                            self.boy.press_joypad_button(*button);
+                        }
+                    }
+                    gilrs::EventType::ButtonReleased(event_key, _) => {
+                        if *key == event_key {
+                            self.boy.release_joypad_button(*button);
+                        }
+                    }
+                    _ => {}
+                }
+            }
         }
     }
 }

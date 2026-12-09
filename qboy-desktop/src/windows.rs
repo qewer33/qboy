@@ -6,6 +6,7 @@ pub mod cartridge;
 pub mod cpu;
 pub mod logs;
 pub mod memview;
+pub mod ppu;
 pub mod serial;
 pub mod testroms;
 pub mod trace;

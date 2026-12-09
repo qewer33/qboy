@@ -11,6 +11,18 @@ pub enum QBoyErr {
     UnknownCartridgeRAMSize(u8),
 }
 
+#[derive(Clone, Copy)]
+pub enum QBoyJoypadButton {
+    DpadUp,
+    DpadDown,
+    DpadRight,
+    DpadLeft,
+    A,
+    B,
+    Start,
+    Select,
+}
+
 impl Display for QBoyErr {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -67,5 +79,13 @@ impl QBoy {
 
     pub fn serial_flush(&mut self) {
         self.bus.serial.out = vec![];
+    }
+
+    pub fn press_joypad_button(&mut self, button: QBoyJoypadButton) {
+        self.bus.joypad.press(button);
+    }
+
+    pub fn release_joypad_button(&mut self, button: QBoyJoypadButton) {
+        self.bus.joypad.release(button);
     }
 }

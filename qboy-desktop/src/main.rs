@@ -4,6 +4,7 @@ use eframe::egui;
 
 mod app;
 mod debug;
+mod input;
 mod widgets;
 mod windows;
 

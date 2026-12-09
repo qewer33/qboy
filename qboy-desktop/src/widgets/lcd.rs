@@ -1,6 +1,6 @@
 use egui::{Color32, ColorImage, Sense, TextureHandle, TextureOptions, Vec2};
 
-use crate::widgets::Widget;
+use crate::{debug::DebugState, widgets::Widget};
 
 const GB_WIDTH: usize = 160;
 const GB_HEIGHT: usize = 144;
@@ -15,12 +15,12 @@ impl Default for Lcd {
     fn default() -> Self {
         Self {
             shades: [
-                Color32::from_rgb(224,248,208),
-                Color32::from_rgb(136,192,112),
-                Color32::from_rgb(52,104,86),
-                Color32::from_rgb(8,24,32),
+                Color32::from_rgb(224, 248, 208),
+                Color32::from_rgb(136, 192, 112),
+                Color32::from_rgb(52, 104, 86),
+                Color32::from_rgb(8, 24, 32),
             ],
-            texture: None
+            texture: None,
         }
     }
 }
@@ -49,7 +49,8 @@ impl Widget for Lcd {
     fn show(
         &mut self,
         ui: &mut egui::Ui,
-        boy: &qboy_core::QBoy,
+        _boy: &qboy_core::QBoy,
+        _debug: &DebugState,
     ) -> Option<crate::app::QBoyAppAction> {
         // draw texture to UI if texture exists
         if let Some(texture) = self.texture.clone() {

@@ -3,8 +3,9 @@ use crate::{bus::Interrupt, mem::Mem};
 const DISPLAY_WIDTH: usize = 160;
 const DISPLAY_HEIGHT: usize = 144;
 const DISPLAY_PIXELS: usize = DISPLAY_WIDTH * DISPLAY_HEIGHT;
+const VRAM_OFFSET: u16 = 0x8000;
 
-#[derive(Default, PartialEq, Clone, Copy)]
+#[derive(Default, PartialEq, Clone, Copy, Debug)]
 pub enum PpuMode {
     HBlank,
     VBlank,
@@ -151,6 +152,11 @@ impl Ppu {
     fn scanline_baclground(&mut self) -> [u8; DISPLAY_WIDTH] {
         let mut bg_line: [u8; DISPLAY_WIDTH] = [0; DISPLAY_WIDTH];
 
+        // return early if bg disabled
+        if !self.lcdc_bg_en() {
+            return bg_line;
+        }
+
         // these values are fixed for each line
         let bg_y = self.ly.wrapping_add(self.scy); // vertical scroll offset
         let tile_row = (bg_y / 8) as usize; // row of the tile data
@@ -164,10 +170,7 @@ impl Ppu {
             let tile_col = (bg_x / 8) as usize;
             let map_index = tile_row * 32 + tile_col;
 
-            const TILEMAP_ADDR: u16 = 0x9800; // TEMP
-            const VRAM_OFFSET: u16 = 0x8000;
-
-            let map_base = (TILEMAP_ADDR - VRAM_OFFSET) as usize;
+            let map_base = (self.lcdc_bg_tilemap() - VRAM_OFFSET) as usize;
             let tile_id = self.vram[map_base + map_index];
 
             // get addressing mode from lcdc bit 4
@@ -212,7 +215,7 @@ impl Ppu {
         let mut behind_bg: [bool; DISPLAY_WIDTH] = [false; DISPLAY_WIDTH];
 
         // loop in reverse so highest priority draws last
-        for (i, s) in sprites.iter().rev() {
+        for (_, s) in sprites.iter().rev() {
             let y = s[0];
             let x = s[1];
             let mut id = s[2];
@@ -244,9 +247,6 @@ impl Ppu {
                     continue;
                 }
 
-                // flag behind bg if bg priority
-                behind_bg[scr_x as usize] = priority;
-
                 // calculate pixel color id
                 let bit_pos = if x_flip { col } else { 7 - col };
                 let lbit = (lbyte >> bit_pos) & 1;
@@ -257,6 +257,9 @@ impl Ppu {
                 if color_id == 0 {
                     continue;
                 }
+
+                // flag behind bg if bg priority
+                behind_bg[scr_x as usize] = priority;
 
                 // get palette from attr
                 let plt = if dmg_plt { self.obp1 } else { self.obp0 };
@@ -318,12 +321,24 @@ impl Ppu {
         (self.lcdc >> 1) & 1 == 1
     }
 
+    fn lcdc_bg_tilemap(&self) -> u16 {
+        if (self.lcdc >> 3) & 1 == 1 {
+            0x9C00
+        } else {
+            0x9800
+        }
+    }
+
     fn lcdc_obj_size(&self) -> u8 {
         if (self.lcdc >> 2) & 1 == 1 { 16 } else { 8 }
     }
 
     fn lcdc_lcd_ppu_en(&self) -> bool {
         (self.lcdc >> 7) & 1 == 1
+    }
+
+    fn lcdc_bg_en(&self) -> bool {
+        self.lcdc & 1 == 1
     }
 }
 

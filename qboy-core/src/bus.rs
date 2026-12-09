@@ -1,4 +1,7 @@
-use crate::{cartridge::Cartridge, dma::Dma, mem::Mem, ppu::Ppu, serial::Serial, timer::Timer};
+use crate::{
+    cartridge::Cartridge, dma::Dma, joypad::Joypad, mem::Mem, ppu::Ppu, serial::Serial,
+    timer::Timer,
+};
 
 #[derive(Clone, Copy)]
 pub enum Interrupt {
@@ -16,7 +19,7 @@ pub struct Bus {
     pub ppu: Ppu,
     pub serial: Serial,
     pub timer: Timer,
-    pub dma: Dma,
+    pub joypad: Joypad,
     pub ie: u8,    // interrupt enable register
     pub iflag: u8, // interrupt flag register
     wram: [u8; 0x2000],
@@ -31,7 +34,7 @@ impl Default for Bus {
             ppu: Ppu::default(),
             serial: Serial::default(),
             timer: Timer::default(),
-            dma: Dma::default(),
+            joypad: Joypad::default(),
             wram: [0; 0x2000],
             hram: [0; 0x7F],
             ie: 0,
@@ -92,6 +95,8 @@ impl Mem for Bus {
             0xFE00..=0xFE9F => self.ppu.read(addr),
             // interrupt flag register
             0xFF0F => self.iflag | 0xE0,
+            // joypad
+            0xFF00 => self.joypad.read(addr),
             // serial
             0xFF01 | 0xFF02 => self.serial.read(addr),
             // timer
@@ -127,6 +132,8 @@ impl Mem for Bus {
             0xFE00..=0xFE9F => self.ppu.write(addr, val),
             // interrupt flag register
             0xFF0F => self.iflag = val & 0x1F,
+            // joypad
+            0xFF00 => self.joypad.write(addr, val),
             // serial
             0xFF01 | 0xFF02 => self.serial.write(addr, val),
             // timer
