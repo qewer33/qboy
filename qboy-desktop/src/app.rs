@@ -12,6 +12,7 @@ use qboy_core::{
 use crate::{
     debug::{DebugLogLevel, DebugState, Trace},
     input::InputState,
+    view::ViewState,
     widgets::{Widget, lcd::Lcd, toolbar::Toolbar},
     windows::{
         Window, cartridge::CartridgeWindow, cpu::CpuWindow, logs::LogsWindow,
@@ -36,6 +37,7 @@ pub struct QBoyApp {
     windows: Vec<Box<dyn Window>>,
     debug: DebugState,
     input: InputState,
+    view: ViewState,
     boy: QBoy,
     lcd: Lcd,
     toolbar: Toolbar,
@@ -56,6 +58,7 @@ impl Default for QBoyApp {
             ],
             debug: DebugState::default(),
             input: InputState::default(),
+            view: ViewState::default(),
             boy: QBoy::default(),
             lcd: Lcd::default(),
             toolbar: Toolbar::default(),
@@ -86,12 +89,13 @@ impl QBoyApp {
 
         // top toolbar
         egui::Panel::top("top_toolbar").show(ui, |ui| {
-            actions.push(self.toolbar.show(ui, &self.boy, &self.debug))
+            actions.push(self.toolbar.show(ui, &self.boy, &self.debug, &self.view));
+            self.view.selected_theme = self.toolbar.selected_theme;
         });
 
         // central panel
         egui::CentralPanel::default().show(ui, |ui| {
-            self.lcd.show(ui, &self.boy, &self.debug);
+            self.lcd.show(ui, &self.boy, &self.debug, &self.view);
         });
 
         // display debug windows
@@ -210,7 +214,11 @@ impl QBoyApp {
 
     fn update_lcd(&mut self, ui: &egui::Ui) {
         if self.boy.bus.ppu.frame_ready {
-            self.lcd.update_texture(&ui, self.boy.bus.ppu.framebuf);
+            self.lcd.update_texture(
+                &ui,
+                self.boy.bus.ppu.framebuf,
+                self.view.shade_themes[self.view.selected_theme].1,
+            );
             self.boy.bus.ppu.frame_ready = false;
         }
     }

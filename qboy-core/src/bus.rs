@@ -142,7 +142,7 @@ impl Mem for Bus {
             0xFF46 => {
                 let src_addr = val as u16 * 0x100;
                 for a in 0..0xA0 {
-                    self.write(0xFE00 + a, self.read(src_addr + a));
+                    self.ppu.oam[a as usize] = self.read(src_addr + a);
                 }
             }
             // ppu internal registers

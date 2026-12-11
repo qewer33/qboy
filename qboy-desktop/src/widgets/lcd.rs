@@ -1,6 +1,6 @@
 use egui::{Color32, ColorImage, Sense, TextureHandle, TextureOptions, Vec2};
 
-use crate::{debug::DebugState, widgets::Widget};
+use crate::{debug::DebugState, view::ViewState, widgets::Widget};
 
 const GB_WIDTH: usize = 160;
 const GB_HEIGHT: usize = 144;
@@ -26,10 +26,14 @@ impl Default for Lcd {
 }
 
 impl Lcd {
-    pub fn update_texture(&mut self, ctx: &egui::Context, framebuf: [u8; GB_PIXELS]) {
+    pub fn update_texture(
+        &mut self,
+        ctx: &egui::Context,
+        framebuf: [u8; GB_PIXELS],
+        shades: [Color32; 4],
+    ) {
         // create image framebuf from boy framebuf
-        let image_framebuf: Vec<Color32> =
-            framebuf.iter().map(|p| self.shades[*p as usize]).collect();
+        let image_framebuf: Vec<Color32> = framebuf.iter().map(|p| shades[*p as usize]).collect();
 
         let image = ColorImage {
             size: [GB_WIDTH, GB_HEIGHT],
@@ -51,6 +55,7 @@ impl Widget for Lcd {
         ui: &mut egui::Ui,
         _boy: &qboy_core::QBoy,
         _debug: &DebugState,
+        view: &ViewState,
     ) -> Option<crate::app::QBoyAppAction> {
         // draw texture to UI if texture exists
         if let Some(texture) = self.texture.clone() {

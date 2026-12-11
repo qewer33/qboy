@@ -83,6 +83,14 @@ impl Window for PpuWindow {
                         ui.label("OBP1");
                         ui.label(format!("0x{:02X}", boy.bus.ppu.obp1));
                         ui.end_row();
+
+                        ui.label("WY");
+                        ui.label(format!("0x{:02X}", boy.bus.ppu.wy));
+                        ui.end_row();
+
+                        ui.label("WX");
+                        ui.label(format!("0x{:02X}", boy.bus.ppu.wx));
+                        ui.end_row();
                     });
             });
 

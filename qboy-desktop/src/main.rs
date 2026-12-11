@@ -7,6 +7,7 @@ mod debug;
 mod input;
 mod widgets;
 mod windows;
+mod view;
 
 fn main() -> eframe::Result {
     // let mut boy = QBoy::new();

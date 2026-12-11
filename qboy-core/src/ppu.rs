@@ -1,4 +1,4 @@
-use crate::{bus::Interrupt, mem::Mem};
+use crate::{bus::Interrupt, mem::Mem, ppu::PpuMode::OAMScan};
 
 const DISPLAY_WIDTH: usize = 160;
 const DISPLAY_HEIGHT: usize = 144;
@@ -50,9 +50,14 @@ pub struct Ppu {
     pub bgp: u8, // background palette register
     pub obp0: u8,
     pub obp1: u8,
+    pub wx: u8,
+    pub wy: u8,
     dots: u16,
     vram: [u8; 0x2000],
-    oam: [u8; 0xA0],
+    pub oam: [u8; 0xA0],
+    stat_line: bool,
+    window_line: usize,
+    window_flag: bool,
 }
 
 impl Default for Ppu {
@@ -73,8 +78,13 @@ impl Default for Ppu {
             obp0: 0,
             obp1: 0,
             dots: 0,
+            wx: 0,
+            wy: 0,
             vram: [0; 0x2000],
             oam: [0; 0xA0],
+            stat_line: false,
+            window_line: 0,
+            window_flag: false,
         }
     }
 }
@@ -93,6 +103,13 @@ impl Ppu {
                     self.irq.0 = Some(Interrupt::VBlank);
                 }
 
+                // raise stat interrupt on stat line rising edge
+                let new_stat_line = self.calc_stat_line();
+                if new_stat_line && !self.stat_line {
+                    self.irq.1 = Some(Interrupt::Stat);
+                }
+                self.stat_line = new_stat_line;
+
                 // draw scanline at end of drawing mode
                 if self.mode == PpuMode::HBlank && pmode == PpuMode::DrawPixels {
                     self.draw_scanline();
@@ -110,7 +127,7 @@ impl Ppu {
         // next line
         if self.dots >= 456 {
             // advance line
-            self.ly += 1;
+            self.ly = self.ly.wrapping_add(1);
             // reset dots
             self.dots = 0;
 
@@ -124,10 +141,20 @@ impl Ppu {
             }
         }
 
+        // window check on line start
+        if self.dots == 0 {
+            if self.ly == self.wy {
+                self.window_flag = true;
+            }
+        }
+
         // mode evaluation
         // vblank
         if self.ly > 143 {
             self.mode = PpuMode::VBlank;
+            // reset window flag and line at the start of frame
+            self.window_line = 0;
+            self.window_flag = false;
         } else {
             // OAM scan
             if self.dots < 80 {
@@ -145,22 +172,25 @@ impl Ppu {
     }
 
     fn draw_scanline(&mut self) {
-        let bg_line = self.scanline_baclground();
+        let mut bg_line = self.scanline_background();
+        self.scanline_window(&mut bg_line);
         self.scanline_sprite(bg_line);
     }
 
-    fn scanline_baclground(&mut self) -> [u8; DISPLAY_WIDTH] {
+    fn scanline_background(&mut self) -> [u8; DISPLAY_WIDTH] {
         let mut bg_line: [u8; DISPLAY_WIDTH] = [0; DISPLAY_WIDTH];
 
-        // return early if bg disabled
+        // return early if bg disabled adn zero out framebuf line
         if !self.lcdc_bg_en() {
+            let index = self.ly as usize * 160;
+            self.framebuf[index..(index + DISPLAY_WIDTH)].fill(0);
             return bg_line;
         }
 
         // these values are fixed for each line
-        let bg_y = self.ly.wrapping_add(self.scy); // vertical scroll offset
-        let tile_row = (bg_y / 8) as usize; // row of the tile data
-        let row = bg_y % 8; // pixel row
+        let bg_y = self.ly.wrapping_add(self.scy) as usize; // vertical scroll offset
+        let tile_row = bg_y / 8; // row of the tile data
+        let pixel_row = bg_y % 8; // row of the pixel
 
         for x in 0..DISPLAY_WIDTH {
             // calculate horizontal scroll offsets
@@ -182,8 +212,8 @@ impl Ppu {
                 (0x1000 + (tile_id as i8) as i16 * 16) as usize
             };
 
-            let lbyte = self.vram[tile_addr + row as usize * 2];
-            let hbyte = self.vram[tile_addr + row as usize * 2 + 1];
+            let lbyte = self.vram[tile_addr + pixel_row * 2];
+            let hbyte = self.vram[tile_addr + pixel_row * 2 + 1];
 
             // get pixel color from the tile
             let bit_pos = 7 - bg_x % 8; // 7 - col
@@ -202,14 +232,69 @@ impl Ppu {
         bg_line
     }
 
+    fn scanline_window(&mut self, bg_line: &mut [u8; DISPLAY_WIDTH]) {
+        // return early if bg or window disabled or window flag not set
+        if !self.lcdc_bg_en() || !self.lcdc_window_en() || !self.window_flag {
+            return;
+        }
+
+        // these values are fixed for each line
+        let tile_row = self.window_line / 8; // row of the tile data
+        let pixel_row = self.window_line % 8; // row of the pixel
+
+        for x in 0..DISPLAY_WIDTH {
+            // continue if pixel not visible
+            if x + 7 < self.wx as usize {
+                continue;
+            }
+            // apply offset to wx
+            let bg_x = x + 7 - self.wx as usize;
+
+            // get tile from the tilemap
+            let tile_col = (bg_x / 8) as usize;
+            let map_index = tile_row * 32 + tile_col;
+
+            let map_base = (self.lcdc_window_tilemap() - VRAM_OFFSET) as usize;
+            let tile_id = self.vram[map_base + map_index];
+
+            // get addressing mode from lcdc bit 4
+            // ref: https://gbdev.io/pandocs/Tile_Data.html
+            let unsigned_addr_mode = (self.lcdc >> 4) & 1 == 1;
+            let tile_addr = if unsigned_addr_mode {
+                (tile_id as u16 * 16) as usize
+            } else {
+                (0x1000 + (tile_id as i8) as i16 * 16) as usize
+            };
+
+            let lbyte = self.vram[tile_addr + pixel_row * 2];
+            let hbyte = self.vram[tile_addr + pixel_row * 2 + 1];
+
+            // get pixel color from the tile
+            let bit_pos = 7 - bg_x % 8; // 7 - col
+            let lbit = (lbyte >> bit_pos) & 1;
+            let hbit = (hbyte >> bit_pos) & 1;
+            let color_id = (hbit << 1) | lbit;
+
+            // map color id to palette
+            let shade = self.apply_palette(self.bgp, color_id);
+            // set pixel color id in background line array
+            bg_line[x] = color_id;
+            // set pixel shade in framebuffer
+            self.framebuf[self.ly as usize * 160 + x] = shade;
+        }
+
+        // increment window line if window was on screen
+        if self.wx < 167 && self.wy < 144 {
+            self.window_line = self.window_line.wrapping_add(1);
+        }
+    }
+
     fn scanline_sprite(&mut self, bg_line: [u8; DISPLAY_WIDTH]) {
         if !self.lcdc_obj_en() {
             return;
         }
 
-        let mut sprites = self.sprite_select();
-        // sort by sprite x to emulate oam order priority
-        sprites.sort_by(|a, b| a.1[1].cmp(&b.1[1]));
+        let sprites = self.sprite_select();
 
         // track pixels that shuld be behind bg
         let mut behind_bg: [bool; DISPLAY_WIDTH] = [false; DISPLAY_WIDTH];
@@ -307,6 +392,9 @@ impl Ppu {
             }
         }
 
+        // sort by sprite x to emulate oam order priority
+        sprites.sort_by(|a, b| a.1[1].cmp(&b.1[1]));
+
         sprites
     }
 
@@ -317,8 +405,20 @@ impl Ppu {
     // lcdc helpers
     // ref: https://gbdev.io/pandocs/LCDC.html#ff40--lcdc-lcd-control
 
-    fn lcdc_obj_en(&self) -> bool {
-        (self.lcdc >> 1) & 1 == 1
+    fn lcdc_lcd_ppu_en(&self) -> bool {
+        (self.lcdc >> 7) & 1 == 1
+    }
+
+    fn lcdc_window_tilemap(&self) -> u16 {
+        if (self.lcdc >> 6) & 1 == 1 {
+            0x9C00
+        } else {
+            0x9800
+        }
+    }
+
+    fn lcdc_window_en(&self) -> bool {
+        (self.lcdc >> 5) & 1 == 1
     }
 
     fn lcdc_bg_tilemap(&self) -> u16 {
@@ -333,12 +433,38 @@ impl Ppu {
         if (self.lcdc >> 2) & 1 == 1 { 16 } else { 8 }
     }
 
-    fn lcdc_lcd_ppu_en(&self) -> bool {
-        (self.lcdc >> 7) & 1 == 1
+    fn lcdc_obj_en(&self) -> bool {
+        (self.lcdc >> 1) & 1 == 1
     }
 
     fn lcdc_bg_en(&self) -> bool {
         self.lcdc & 1 == 1
+    }
+
+    // stat helpers
+    // ref: https://gbdev.io/pandocs/STAT.html#ff41--stat-lcd-status
+
+    fn calc_stat_line(&self) -> bool {
+        (self.stat_ly_lyc() && self.ly == self.lyc)
+            || (self.stat_oam_scan() && self.mode == PpuMode::OAMScan)
+            || (self.stat_vblank() && self.mode == PpuMode::VBlank)
+            || (self.stat_hblank() && self.mode == PpuMode::HBlank)
+    }
+
+    fn stat_ly_lyc(&self) -> bool {
+        (self.stat >> 6) & 1 == 1
+    }
+
+    fn stat_oam_scan(&self) -> bool {
+        (self.stat >> 5) & 1 == 1
+    }
+
+    fn stat_vblank(&self) -> bool {
+        (self.stat >> 4) & 1 == 1
+    }
+
+    fn stat_hblank(&self) -> bool {
+        (self.stat >> 3) & 1 == 1
     }
 }
 
@@ -346,9 +472,21 @@ impl Mem for Ppu {
     fn read(&self, addr: u16) -> u8 {
         match addr {
             // vram
-            0x8000..=0x9FFF => self.vram[addr as usize - 0x8000],
+            0x8000..=0x9FFF => {
+                if self.mode != PpuMode::DrawPixels {
+                    self.vram[addr as usize - 0x8000]
+                } else {
+                    0xFF
+                }
+            }
             // oam
-            0xFE00..=0xFE9F => self.oam[addr as usize - 0xFE00],
+            0xFE00..=0xFE9F => {
+                if self.mode != PpuMode::OAMScan && self.mode != PpuMode::DrawPixels {
+                    self.oam[addr as usize - 0xFE00]
+                } else {
+                    0xFF
+                }
+            }
             // lcdc
             0xFF40 => self.lcdc,
             // stat
@@ -371,6 +509,10 @@ impl Mem for Ppu {
             0xFF48 => self.obp0,
             // obp1
             0xFF49 => self.obp1,
+            // wy
+            0xFF4A => self.wy,
+            // wx
+            0xFF4B => self.wx,
             _ => 0xFF,
         }
     }
@@ -378,9 +520,17 @@ impl Mem for Ppu {
     fn write(&mut self, addr: u16, val: u8) {
         match addr {
             // vram
-            0x8000..=0x9FFF => self.vram[addr as usize - 0x8000] = val,
+            0x8000..=0x9FFF => {
+                if self.mode != PpuMode::DrawPixels {
+                    self.vram[addr as usize - 0x8000] = val;
+                }
+            }
             // oam
-            0xFE00..=0xFE9F => self.oam[addr as usize - 0xFE00] = val,
+            0xFE00..=0xFE9F => {
+                if self.mode != PpuMode::OAMScan && self.mode != PpuMode::DrawPixels {
+                    self.oam[addr as usize - 0xFE00] = val;
+                }
+            }
             // lcdc
             0xFF40 => {
                 let plcdc = self.lcdc;
@@ -396,22 +546,38 @@ impl Mem for Ppu {
                 // lcd disabled
                 if plcd_on && !lcd_on {
                     self.lcd_on = false;
+                    // clear framebuf
+                    self.framebuf.fill(0);
                     // reset to top of frame
                     self.ly = 0;
                     self.mode = PpuMode::HBlank;
                     self.dots = 0;
+                    self.stat_line = false;
+                    self.window_line = 0;
+                    self.window_flag = false;
                 }
+            }
+            // stat
+            0xFF41 => {
+                let bottom_bits = self.stat & 0x07;
+                self.stat = (val & 0x78) | bottom_bits;
             }
             // scy
             0xFF42 => self.scy = val,
             // scx
             0xFF43 => self.scx = val,
+            // lyc
+            0xFF45 => self.lyc = val,
             // bgp
             0xFF47 => self.bgp = val,
             // obp0
             0xFF48 => self.obp0 = val,
             // obp1
             0xFF49 => self.obp1 = val,
+            // wy
+            0xFF4A => self.wy = val,
+            // wx
+            0xFF4B => self.wx = val,
             _ => {}
         };
     }
