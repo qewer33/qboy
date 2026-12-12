@@ -8,6 +8,7 @@ use crate::{
 #[derive(Default)]
 pub struct Toolbar {
     pub debug_mode: bool,
+    pub pixel_grid: bool,
     pub selected_scale: usize,
     pub selected_theme: usize,
 }
@@ -77,6 +78,8 @@ impl Widget for Toolbar {
                 ui.checkbox(&mut self.debug_mode, "Debug");
 
                 ui.separator();
+
+                ui.checkbox(&mut self.pixel_grid, "Grid");
 
                 let selected_theme = view.shade_themes[self.selected_theme].clone();
                 let selected_text = Self::theme_label(&selected_theme);

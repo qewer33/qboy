@@ -1,0 +1,41 @@
+use crate::{bus::Bus, cpu::Cpu, mem::Mem};
+
+impl Cpu {
+    /// mem read with M-cycle increment
+    pub(super) fn read_cycle(&mut self, mem: &mut Bus, addr: u16) -> u8 {
+        // increment mcycle
+        self.mcycle += 1;
+        // step the bus by 4 tcycles
+        mem.step(4);
+
+        mem.read(addr)
+    }
+
+    /// mem write with M-cycle increment
+    pub(super) fn write_cycle(&mut self, mem: &mut Bus, addr: u16, val: u8) {
+        // increment mcycle
+        self.mcycle += 1;
+        // step the bus by 4 tcycles
+        mem.step(4);
+
+        mem.write(addr, val);
+    }
+
+    /// pass mcycles (used for matching missed instr cycles)
+    pub(super) fn pass_mcycles(&mut self, count: u8, mem: &mut Bus) {
+        // increment mcycle by count
+        self.mcycle += count;
+        // step the bus by 4*mcycles
+        mem.step(4 * count as u16);
+    }
+
+    /// set mcycles to a specific value
+    pub(super) fn ensure_mcycles(&mut self, count: u8, mem: &mut Bus) {
+        // get old cycle count
+        let p_mcycle = self.mcycle;
+        // set mcycles to target
+        self.mcycle = count;
+        // step the bus by 4*(target-old)
+        mem.step((self.mcycle as u16 - p_mcycle as u16) * 4);
+    }
+}

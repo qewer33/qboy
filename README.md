@@ -10,9 +10,15 @@ qewer33's very own Game Boy emulator, written in Rust.
 
 Currently it's still in WIP but the CPU and PPU are both basically finished. It can run quite a few games! The APU isn't implemented yet so audio doesn't work. Some MBCs and MBC features (like RTC or backup) also aren't implemented yet.
 
-There are two Rust crates in the source. `qboy-core` is the completely platform independent and self contained emulator core. `qboy-desktop` is the reference desktop frontend implemented with egui. I'm also planning to implement a web frontend after the core is done. 
+There are two Rust crates in the source. `qboy-core` is the completely platform independent and self contained emulator core. `qboy-desktop` is the reference desktop frontend implemented with egui, it has integrated debugging capabilities (such as a trace viewer and memory map). I'm also planning to implement a web frontend after the core is done. 
 
-100% human made slop, no AI code. Also Nintendo PLEASE don't sue me...
+### Building
+
+Build & run the desktop frontend with (from the repo root):
+
+```sh
+cargo run -p qboy-desktop --release
+```
 
 ### Resources & Credits
 
@@ -27,3 +33,5 @@ There are two Rust crates in the source. `qboy-core` is the completely platform 
   - This set of test ROMs were really helpful while implementing the CPU as they allowed me to test the behaviour of the instructions without having to write any manual tests.
 - gameboy-doctor: https://github.com/robert/gameboy-doctor
   - gameboy-doctor was an invaluable debugging tool while implementing the CPU, it saved me hours of debugging by showing exactly where my emulator failed against Blargg's test ROMs plenty of times.
+
+100% human made slop, no AI code. Also Nintendo PLEASE don't sue me...

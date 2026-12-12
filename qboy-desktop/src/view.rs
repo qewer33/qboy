@@ -36,6 +36,7 @@ impl ViewScale {
 }
 
 pub struct ViewState {
+    pub pixel_grid: bool,
     pub scale: ViewScale,
     pub selected_theme: usize,
     pub shade_themes: Vec<(String, [Color32; 4])>,
@@ -44,6 +45,7 @@ pub struct ViewState {
 impl Default for ViewState {
     fn default() -> Self {
         Self {
+            pixel_grid: false,
             scale: ViewScale::default(),
             selected_theme: 0,
             shade_themes: vec![
@@ -102,7 +104,7 @@ impl Default for ViewState {
                     ],
                 ),
                 (
-                    "Cobalt Blue".to_string(), // Deep electric blue dark-mode theme
+                    "Cobalt Blue".to_string(),
                     [
                         Color32::from_rgb(130, 210, 255),
                         Color32::from_rgb(48, 130, 230),
@@ -111,12 +113,57 @@ impl Default for ViewState {
                     ],
                 ),
                 (
-                    "Kirokaze Gameboy".to_string(), // Moody teal-blue to warm cream
+                    "Kirokaze Gameboy".to_string(),
                     [
                         Color32::from_rgb(226, 243, 228),
                         Color32::from_rgb(148, 227, 68),
                         Color32::from_rgb(70, 135, 143),
                         Color32::from_rgb(51, 44, 80),
+                    ],
+                ),
+                (
+                    "Sakura Blossom".to_string(),
+                    [
+                        Color32::from_rgb(255, 232, 240),
+                        Color32::from_rgb(245, 168, 196),
+                        Color32::from_rgb(168, 76, 120),
+                        Color32::from_rgb(56, 18, 44),
+                    ],
+                ),
+                (
+                    "Strawberry Milk".to_string(),
+                    [
+                        Color32::from_rgb(242, 213, 194),
+                        Color32::from_rgb(217, 130, 87),
+                        Color32::from_rgb(173, 52, 80),
+                        Color32::from_rgb(84, 18, 48),
+                    ],
+                ),
+                (
+                    "Lavender Dream".to_string(),
+                    [
+                        Color32::from_rgb(240, 234, 255),
+                        Color32::from_rgb(184, 166, 235),
+                        Color32::from_rgb(104, 86, 176),
+                        Color32::from_rgb(34, 24, 72),
+                    ],
+                ),
+                (
+                    "Mint Chocolate".to_string(),
+                    [
+                        Color32::from_rgb(224, 248, 236),
+                        Color32::from_rgb(138, 212, 182),
+                        Color32::from_rgb(112, 76, 68),
+                        Color32::from_rgb(44, 26, 26),
+                    ],
+                ),
+                (
+                    "Warm Sepia".to_string(),
+                    [
+                        Color32::from_rgb(244, 232, 208),
+                        Color32::from_rgb(196, 164, 124),
+                        Color32::from_rgb(122, 86, 56),
+                        Color32::from_rgb(46, 28, 18),
                     ],
                 ),
             ],

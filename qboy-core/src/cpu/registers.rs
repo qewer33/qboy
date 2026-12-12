@@ -1,4 +1,4 @@
-use crate::mem::Mem;
+use crate::{bus::Bus, cpu::Cpu, mem::Mem};
 
 /// DMG-CPU registers.
 ///
@@ -156,6 +156,62 @@ impl Registers {
             self.f |= 0x10;
         } else {
             self.f &= !0x10;
+        }
+    }
+}
+
+impl Cpu {
+    /// register read helper for instructions
+    pub(super) fn read_reg_bits(&mut self, mem: &mut Bus, bits: u8) -> u8 {
+        match bits & 0x07 {
+            0 => self.regs.b,
+            1 => self.regs.c,
+            2 => self.regs.d,
+            3 => self.regs.e,
+            4 => self.regs.h,
+            5 => self.regs.l,
+            6 => self.read_cycle(mem, self.regs.hl()),
+            7 => self.regs.a,
+            _ => unreachable!(),
+        }
+    }
+
+    /// register write helper for instructions
+    pub(super) fn write_reg_bits(&mut self, mem: &mut Bus, bits: u8, val: u8) {
+        match bits & 0x07 {
+            0 => self.regs.b = val,
+            1 => self.regs.c = val,
+            2 => self.regs.d = val,
+            3 => self.regs.e = val,
+            4 => self.regs.h = val,
+            5 => self.regs.l = val,
+            6 => {
+                self.write_cycle(mem, self.regs.hl(), val);
+            }
+            7 => self.regs.a = val,
+            _ => unreachable!(),
+        }
+    }
+
+    /// 16-bit register read helper for instructions
+    pub(super) fn read_reg16_bits(&mut self, bits: u8) -> u16 {
+        match bits & 0x03 {
+            0 => self.regs.bc(),
+            1 => self.regs.de(),
+            2 => self.regs.hl(),
+            3 => self.regs.sp,
+            _ => unreachable!(),
+        }
+    }
+
+    /// 16-bit register write helper for instructions
+    pub(super) fn write_reg16_bits(&mut self, bits: u8, val: u16) {
+        match bits & 0x03 {
+            0 => self.regs.set_bc(val),
+            1 => self.regs.set_de(val),
+            2 => self.regs.set_hl(val),
+            3 => self.regs.sp = val,
+            _ => unreachable!(),
         }
     }
 }

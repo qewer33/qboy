@@ -1,6 +1,5 @@
 use crate::{
-    cartridge::Cartridge, dma::Dma, joypad::Joypad, mem::Mem, ppu::Ppu, serial::Serial,
-    timer::Timer,
+    cartridge::Cartridge, joypad::Joypad, mem::Mem, ppu::Ppu, serial::Serial, timer::Timer,
 };
 
 #[derive(Clone, Copy)]

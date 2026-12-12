@@ -77,6 +77,32 @@ impl Widget for Lcd {
                 egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
                 Color32::WHITE,
             );
+
+            // draw pixel grid overlay
+            if view.pixel_grid {
+                let stroke = egui::Stroke::new(1.0, Color32::from_black_alpha(45));
+
+                for x in 1..GB_WIDTH {
+                    let px = target_rect.min.x + (x as f32 * scale);
+                    painter.line_segment(
+                        [
+                            egui::pos2(px, target_rect.min.y),
+                            egui::pos2(px, target_rect.max.y),
+                        ],
+                        stroke,
+                    );
+                }
+                for y in 1..GB_HEIGHT {
+                    let py = target_rect.min.y + (y as f32 * scale);
+                    painter.line_segment(
+                        [
+                            egui::pos2(target_rect.min.x, py),
+                            egui::pos2(target_rect.max.x, py),
+                        ],
+                        stroke,
+                    );
+                }
+            }
         }
 
         None

@@ -12,7 +12,7 @@ use qboy_core::{
 use crate::{
     debug::{DebugLogLevel, DebugState, Trace},
     input::InputState,
-    view::ViewState,
+    view::{ViewScale, ViewState},
     widgets::{Widget, lcd::Lcd, toolbar::Toolbar},
     windows::{
         Window, cartridge::CartridgeWindow, cpu::CpuWindow, logs::LogsWindow,
@@ -91,6 +91,7 @@ impl QBoyApp {
         egui::Panel::top("top_toolbar").show(ui, |ui| {
             actions.push(self.toolbar.show(ui, &self.boy, &self.debug, &self.view));
             self.view.selected_theme = self.toolbar.selected_theme;
+            self.view.pixel_grid = self.toolbar.pixel_grid;
         });
 
         // central panel
