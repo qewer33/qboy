@@ -1,16 +1,14 @@
 use crate::{
     app::QBoyAppAction,
+    config::{QBoyAppConfig, view::ViewScale},
     debug::DebugState,
-    view::{ViewScale, ViewState},
     widgets::Widget,
 };
 
 #[derive(Default)]
 pub struct Toolbar {
     pub debug_mode: bool,
-    pub pixel_grid: bool,
     pub selected_scale: usize,
-    pub selected_theme: usize,
 }
 
 impl Widget for Toolbar {
@@ -19,7 +17,7 @@ impl Widget for Toolbar {
         ui: &mut egui::Ui,
         _boy: &qboy_core::QBoy,
         debug: &DebugState,
-        view: &ViewState,
+        config: &mut QBoyAppConfig,
     ) -> Option<crate::app::QBoyAppAction> {
         let mut action: Option<QBoyAppAction> = None;
 
@@ -79,16 +77,16 @@ impl Widget for Toolbar {
 
                 ui.separator();
 
-                ui.checkbox(&mut self.pixel_grid, "Grid");
+                ui.checkbox(&mut config.view.pixel_grid, "Grid");
 
-                let selected_theme = view.shade_themes[self.selected_theme].clone();
+                let selected_theme = config.view.shade_themes[config.view.selected_theme].clone();
                 let selected_text = Self::theme_label(&selected_theme);
                 egui::ComboBox::from_id_salt("theme_combo")
                     .selected_text(selected_text)
                     .show_ui(ui, |ui| {
-                        for (i, theme) in view.shade_themes.iter().enumerate() {
+                        for (i, theme) in config.view.shade_themes.iter().enumerate() {
                             ui.selectable_value(
-                                &mut self.selected_theme,
+                                &mut config.view.selected_theme,
                                 i,
                                 Self::theme_label(theme),
                             );
@@ -103,6 +101,7 @@ impl Widget for Toolbar {
                     scale_list.len(),
                     |i| scale_list[i].clone(),
                 );
+                config.view.scale = ViewScale::from_string(scale_list[self.selected_scale].clone());
                 ui.label("Scale");
             });
         });

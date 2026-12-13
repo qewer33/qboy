@@ -1,6 +1,10 @@
-use egui::{Color32, ColorImage, Sense, TextureHandle, TextureOptions, Vec2};
+use egui::{Color32, ColorImage, TextureHandle, TextureOptions, Vec2};
 
-use crate::{debug::DebugState, view::ViewState, widgets::Widget};
+use crate::{
+    config::{QBoyAppConfig, view::ViewScale},
+    debug::DebugState,
+    widgets::Widget,
+};
 
 const GB_WIDTH: usize = 160;
 const GB_HEIGHT: usize = 144;
@@ -47,6 +51,18 @@ impl Lcd {
         });
         texture.set(image, TextureOptions::NEAREST);
     }
+
+    fn scale_fit_integer(available: Vec2) -> f32 {
+        let scale_x = (available.x / GB_WIDTH as f32).floor();
+        let scale_y = (available.y / GB_HEIGHT as f32).floor();
+        scale_x.min(scale_y).max(1.0) // clamp to at least 1x
+    }
+
+    fn scale_fit_fractional(available: Vec2) -> f32 {
+        let scale_x = available.x / GB_WIDTH as f32;
+        let scale_y = available.y / GB_HEIGHT as f32;
+        scale_x.min(scale_y).max(1.0) // clamp to at least 1x
+    }
 }
 
 impl Widget for Lcd {
@@ -55,16 +71,17 @@ impl Widget for Lcd {
         ui: &mut egui::Ui,
         _boy: &qboy_core::QBoy,
         _debug: &DebugState,
-        view: &ViewState,
+        config: &mut QBoyAppConfig,
     ) -> Option<crate::app::QBoyAppAction> {
         // draw texture to UI if texture exists
         if let Some(texture) = self.texture.clone() {
-            // calculate integer scale
+            // calculate scale
             let available = ui.available_size();
-            let scale_x = (available.x / GB_WIDTH as f32).floor();
-            let scale_y = (available.y / GB_HEIGHT as f32).floor();
-            let scale = scale_x.min(scale_y).max(1.0); // Clamp to at least 1x
-
+            let scale = match config.view.scale {
+                ViewScale::FitInteger => Self::scale_fit_integer(available),
+                ViewScale::FitFractional => Self::scale_fit_fractional(available),
+                ViewScale::Integer(i) => i as f32,
+            };
             let scaled_size = egui::Vec2::new(GB_WIDTH as f32 * scale, GB_HEIGHT as f32 * scale);
 
             // 3allocate space and center image
@@ -79,7 +96,7 @@ impl Widget for Lcd {
             );
 
             // draw pixel grid overlay
-            if view.pixel_grid {
+            if config.view.pixel_grid {
                 let stroke = egui::Stroke::new(1.0, Color32::from_black_alpha(45));
 
                 for x in 1..GB_WIDTH {

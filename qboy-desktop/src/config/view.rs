@@ -1,6 +1,6 @@
 use egui::Color32;
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub enum ViewScale {
     #[default]
     FitInteger,
@@ -35,14 +35,16 @@ impl ViewScale {
     }
 }
 
-pub struct ViewState {
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct ViewConfig {
     pub pixel_grid: bool,
     pub scale: ViewScale,
     pub selected_theme: usize,
     pub shade_themes: Vec<(String, [Color32; 4])>,
 }
 
-impl Default for ViewState {
+impl Default for ViewConfig {
     fn default() -> Self {
         Self {
             pixel_grid: false,

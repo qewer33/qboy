@@ -1,16 +1,15 @@
-use gilrs::Gilrs;
 use qboy_core::qboy::QBoyJoypadButton;
 
-pub struct InputState {
-    pub gilrs: Gilrs,
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct InputConfig {
     pub keyboard_map: Vec<(egui::Key, QBoyJoypadButton)>,
     pub gamepad_map: Vec<(gilrs::Button, QBoyJoypadButton)>,
 }
 
-impl Default for InputState {
+impl Default for InputConfig {
     fn default() -> Self {
         Self {
-            gilrs: Gilrs::new().unwrap(),
             keyboard_map: vec![
                 (egui::Key::ArrowUp, QBoyJoypadButton::DpadUp),
                 (egui::Key::ArrowDown, QBoyJoypadButton::DpadDown),

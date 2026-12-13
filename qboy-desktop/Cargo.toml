@@ -4,12 +4,13 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-eframe = "0.37.0"
+qboy-core = { path = "../qboy-core", features = ["serde"] }
+eframe = { version="0.37.0", features = ["persistence"] }
 egui = { version = "0.37", features = ["monochrome_emoji_fonts"] }
 egui_extras = "0.37.0"
-gilrs = "0.11.2"
-qboy-core = { path = "../qboy-core" }
+gilrs = { version="0.11.2", features = ["serde-serialize"] }
 rfd = "0.18.0"
+serde = { version = "1.0.230", features = ["derive"] }
 
 [profile.dev]
 opt-level = 2

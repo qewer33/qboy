@@ -1,18 +1,12 @@
 use std::{fs, path::PathBuf};
 
 use eframe::egui;
-use egui::Key;
-use qboy_core::{
-    QBoy,
-    cartridge::Cartridge,
-    mem::Mem,
-    qboy::{QBoyJoypadButton, QBoyResult},
-};
+use gilrs::Gilrs;
+use qboy_core::{QBoy, cartridge::Cartridge, mem::Mem, qboy::QBoyResult};
 
 use crate::{
+    config::QBoyAppConfig,
     debug::{DebugLogLevel, DebugState, Trace},
-    input::InputState,
-    view::{ViewScale, ViewState},
     widgets::{Widget, lcd::Lcd, toolbar::Toolbar},
     windows::{
         Window, cartridge::CartridgeWindow, cpu::CpuWindow, logs::LogsWindow,
@@ -34,18 +28,19 @@ pub enum QBoyAppAction {
 }
 
 pub struct QBoyApp {
+    config: QBoyAppConfig,
     windows: Vec<Box<dyn Window>>,
     debug: DebugState,
-    input: InputState,
-    view: ViewState,
     boy: QBoy,
     lcd: Lcd,
     toolbar: Toolbar,
+    gilrs: Gilrs,
 }
 
 impl Default for QBoyApp {
     fn default() -> Self {
         Self {
+            config: QBoyAppConfig::default(),
             windows: vec![
                 Box::new(CpuWindow::default()),
                 Box::new(TestRomsWindow::default()),
@@ -57,16 +52,19 @@ impl Default for QBoyApp {
                 Box::new(PpuWindow::default()),
             ],
             debug: DebugState::default(),
-            input: InputState::default(),
-            view: ViewState::default(),
             boy: QBoy::default(),
             lcd: Lcd::default(),
             toolbar: Toolbar::default(),
+            gilrs: Gilrs::new().unwrap(),
         }
     }
 }
 
 impl eframe::App for QBoyApp {
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        eframe::set_value(storage, eframe::APP_KEY, &self.config);
+    }
+
     fn ui(&mut self, ui: &mut eframe::egui::Ui, _frame: &mut eframe::Frame) {
         let actions = self.display_ui(ui);
 
@@ -84,19 +82,32 @@ impl eframe::App for QBoyApp {
 }
 
 impl QBoyApp {
+    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        let config = cc
+            .storage
+            .and_then(|s| eframe::get_value(s, eframe::APP_KEY))
+            .unwrap_or_default();
+
+        Self {
+            config,
+            ..Default::default()
+        }
+    }
+
     fn display_ui(&mut self, ui: &mut egui::Ui) -> Vec<Option<QBoyAppAction>> {
         let mut actions: Vec<Option<QBoyAppAction>> = vec![];
 
         // top toolbar
         egui::Panel::top("top_toolbar").show(ui, |ui| {
-            actions.push(self.toolbar.show(ui, &self.boy, &self.debug, &self.view));
-            self.view.selected_theme = self.toolbar.selected_theme;
-            self.view.pixel_grid = self.toolbar.pixel_grid;
+            actions.push(
+                self.toolbar
+                    .show(ui, &self.boy, &self.debug, &mut self.config),
+            );
         });
 
         // central panel
         egui::CentralPanel::default().show(ui, |ui| {
-            self.lcd.show(ui, &self.boy, &self.debug, &self.view);
+            self.lcd.show(ui, &self.boy, &self.debug, &mut self.config);
         });
 
         // display debug windows
@@ -218,7 +229,7 @@ impl QBoyApp {
             self.lcd.update_texture(
                 &ui,
                 self.boy.bus.ppu.framebuf,
-                self.view.shade_themes[self.view.selected_theme].1,
+                self.config.view.shade_themes[self.config.view.selected_theme].1,
             );
             self.boy.bus.ppu.frame_ready = false;
         }
@@ -227,7 +238,7 @@ impl QBoyApp {
     fn handle_input(&mut self, ui: &mut egui::Ui) {
         // read and apply keyboard inputs
         ui.input(|i| {
-            for (key, button) in &self.input.keyboard_map {
+            for (key, button) in &self.config.input.keyboard_map {
                 if i.key_pressed(*key) {
                     self.boy.press_joypad_button(*button);
                 }
@@ -238,8 +249,8 @@ impl QBoyApp {
         });
 
         // read and apply gamepad input
-        while let Some(gilrs::Event { event, .. }) = self.input.gilrs.next_event() {
-            for (key, button) in &self.input.gamepad_map {
+        while let Some(gilrs::Event { event, .. }) = self.gilrs.next_event() {
+            for (key, button) in &self.config.input.gamepad_map {
                 match event {
                     gilrs::EventType::ButtonPressed(event_key, _) => {
                         if *key == event_key {

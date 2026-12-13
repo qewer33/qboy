@@ -12,6 +12,7 @@ pub enum QBoyErr {
 }
 
 #[derive(Clone, Copy)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum QBoyJoypadButton {
     DpadUp,
     DpadDown,
