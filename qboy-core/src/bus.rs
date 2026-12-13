@@ -1,5 +1,6 @@
 use crate::{
-    cartridge::Cartridge, joypad::Joypad, mem::Mem, ppu::Ppu, serial::Serial, timer::Timer,
+    apu::Apu, cartridge::Cartridge, joypad::Joypad, mem::Mem, ppu::Ppu, serial::Serial,
+    timer::Timer,
 };
 
 #[derive(Clone, Copy)]
@@ -16,6 +17,7 @@ pub enum Interrupt {
 pub struct Bus {
     pub cartridge: Cartridge,
     pub ppu: Ppu,
+    pub apu: Apu,
     pub serial: Serial,
     pub timer: Timer,
     pub joypad: Joypad,
@@ -31,6 +33,7 @@ impl Default for Bus {
         Self {
             cartridge: Cartridge::default(),
             ppu: Ppu::default(),
+            apu: Apu::default(),
             serial: Serial::default(),
             timer: Timer::default(),
             joypad: Joypad::default(),
@@ -62,6 +65,9 @@ impl Bus {
             self.raise_interrupt(irq);
             self.ppu.irq.1 = None;
         }
+
+        // apu
+        self.apu.step(tcycles);
     }
 
     fn raise_interrupt(&mut self, irq: Interrupt) {
@@ -104,6 +110,8 @@ impl Mem for Bus {
             0xFF46 => 0xFF,
             // ppu internal registers
             0xFF40..=0xFF4B => self.ppu.read(addr),
+            // apu
+            0xFF10..=0xFF3F => self.apu.read(addr),
             // IO registers (temp)
             // 0xFF00..=0xFF7F => self.temp_io[addr as usize - 0xFF00],
             // hram
@@ -146,6 +154,8 @@ impl Mem for Bus {
             }
             // ppu internal registers
             0xFF40..=0xFF4B => self.ppu.write(addr, val),
+            // apu
+            0xFF10..=0xFF3F => self.apu.write(addr, val),
             // IO registers (temp)
             // 0xFF00..=0xFF7F => self.temp_io[addr as usize - 0xFF00] = val,
             // hram

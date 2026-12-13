@@ -5,6 +5,7 @@ use gilrs::Gilrs;
 use qboy_core::{QBoy, cartridge::Cartridge, mem::Mem, qboy::QBoyResult};
 
 use crate::{
+    audio::Audio,
     config::QBoyAppConfig,
     debug::{DebugLogLevel, DebugState, Trace},
     widgets::{Widget, lcd::Lcd, toolbar::Toolbar},
@@ -34,6 +35,7 @@ pub struct QBoyApp {
     boy: QBoy,
     lcd: Lcd,
     toolbar: Toolbar,
+    audio: Audio,
     gilrs: Gilrs,
 }
 
@@ -56,6 +58,7 @@ impl Default for QBoyApp {
             lcd: Lcd::default(),
             toolbar: Toolbar::default(),
             gilrs: Gilrs::new().unwrap(),
+            audio: Audio::default(),
         }
     }
 }
@@ -75,6 +78,9 @@ impl eframe::App for QBoyApp {
         if self.debug.running {
             self.handle_input(ui);
             self.update_lcd(ui);
+
+            let samples = std::mem::take(&mut self.boy.bus.apu.samples);
+            self.audio.push(samples);
 
             ui.request_repaint(); // continous mode
         }

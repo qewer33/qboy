@@ -3,6 +3,7 @@ use crate::app::QBoyApp;
 use eframe::egui;
 
 mod app;
+mod audio;
 mod config;
 mod debug;
 mod widgets;
