@@ -94,14 +94,13 @@ impl Widget for Toolbar {
                     });
                 ui.label("Colors");
 
-                let scale_list = ViewScale::string_list();
-                egui::ComboBox::from_id_salt("scale_combo").show_index(
-                    ui,
-                    &mut self.selected_scale,
-                    scale_list.len(),
-                    |i| scale_list[i].clone(),
-                );
-                config.view.scale = ViewScale::from_string(scale_list[self.selected_scale].clone());
+                egui::ComboBox::from_id_salt("scale_combo")
+                    .selected_text(config.view.scale.to_string())
+                    .show_ui(ui, |ui| {
+                        for &option in ViewScale::OPTIONS {
+                            ui.selectable_value(&mut config.view.scale, option, option.to_string());
+                        }
+                    });
                 ui.label("Scale");
             });
         });

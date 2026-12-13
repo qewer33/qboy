@@ -1,6 +1,7 @@
 use egui::Color32;
+use std::fmt;
 
-#[derive(Default, serde::Serialize, serde::Deserialize)]
+#[derive(Default, PartialEq, Eq, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub enum ViewScale {
     #[default]
     FitInteger,
@@ -8,31 +9,26 @@ pub enum ViewScale {
     Integer(usize),
 }
 
-impl ViewScale {
-    pub fn from_string(string: String) -> Self {
-        match string.as_str() {
-            "Fit Integer" => Self::FitInteger,
-            "Fit Fractional" => Self::FitFractional,
-            "1x" => Self::Integer(1),
-            "2x" => Self::Integer(2),
-            "4x" => Self::Integer(4),
-            "8x" => Self::Integer(8),
-            "16x" => Self::Integer(16),
-            _ => Self::FitInteger,
+impl fmt::Display for ViewScale {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::FitInteger => write!(f, "Fit Integer"),
+            Self::FitFractional => write!(f, "Fit Fractional"),
+            Self::Integer(n) => write!(f, "{}x", n),
         }
     }
+}
 
-    pub fn string_list() -> Vec<String> {
-        vec![
-            "Fit Integer".to_string(),
-            "Fit Fractional".to_string(),
-            "1x".to_string(),
-            "2x".to_string(),
-            "4x".to_string(),
-            "8x".to_string(),
-            "16x".to_string(),
-        ]
-    }
+impl ViewScale {
+    pub const OPTIONS: &'static [Self] = &[
+        Self::FitInteger,
+        Self::FitFractional,
+        Self::Integer(1),
+        Self::Integer(2),
+        Self::Integer(4),
+        Self::Integer(8),
+        Self::Integer(16),
+    ];
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]

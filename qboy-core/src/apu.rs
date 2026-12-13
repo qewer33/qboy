@@ -13,7 +13,7 @@ pub struct Apu {
     pub ch1: SquareChannel,
     pub ch2: SquareChannel,
     // state
-    dec_cycles: u16, // adio decimation cycle counter
+    dec_cycles: u16, // audio decimation cycle counter
     seq_cycles: u16, // frame sequencer cycle counter
     seq_step: u8,    // frame sequencer step
     capacitor: f32,  // high pass filter cap
