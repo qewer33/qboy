@@ -1,5 +1,6 @@
-use crate::config::{input::InputConfig, view::ViewConfig};
+use crate::config::{audio::AudioConfig, input::InputConfig, view::ViewConfig};
 
+pub mod audio;
 pub mod input;
 pub mod view;
 
@@ -8,4 +9,5 @@ pub mod view;
 pub struct QBoyAppConfig {
     pub input: InputConfig,
     pub view: ViewConfig,
+    pub audio: AudioConfig,
 }

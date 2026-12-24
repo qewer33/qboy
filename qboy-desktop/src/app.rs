@@ -8,7 +8,7 @@ use crate::{
     audio::Audio,
     config::QBoyAppConfig,
     debug::{DebugLogLevel, DebugState, Trace},
-    widgets::{Widget, lcd::Lcd, toolbar::Toolbar},
+    widgets::{Widget, bottombar::Bottombar, lcd::Lcd, toolbar::Toolbar},
     windows::{
         Window, cartridge::CartridgeWindow, cpu::CpuWindow, logs::LogsWindow,
         memview::MemViewWindow, ppu::PpuWindow, serial::SerialWindow, testroms::TestRomsWindow,
@@ -35,6 +35,7 @@ pub struct QBoyApp {
     boy: QBoy,
     lcd: Lcd,
     toolbar: Toolbar,
+    bottombar: Bottombar,
     audio: Audio,
     gilrs: Gilrs,
 }
@@ -57,6 +58,7 @@ impl Default for QBoyApp {
             boy: QBoy::default(),
             lcd: Lcd::default(),
             toolbar: Toolbar::default(),
+            bottombar: Bottombar::default(),
             gilrs: Gilrs::new().unwrap(),
             audio: Audio::default(),
         }
@@ -107,6 +109,14 @@ impl QBoyApp {
         egui::Panel::top("top_toolbar").show(ui, |ui| {
             actions.push(
                 self.toolbar
+                    .show(ui, &self.boy, &self.debug, &mut self.config),
+            );
+        });
+
+        // bottom toolbar
+        egui::Panel::bottom("bottom_toolbar").show(ui, |ui| {
+            actions.push(
+                self.bottombar
                     .show(ui, &self.boy, &self.debug, &mut self.config),
             );
         });
@@ -191,7 +201,7 @@ impl QBoyApp {
 
         let mut mcycles: u32 = 0;
         // holy magic number (rough m-cycles per frame)
-        while mcycles < 17556 {
+        while mcycles < 17_556 {
             match self.step_boy() {
                 Ok(cycles) => {
                     mcycles += cycles as u32;

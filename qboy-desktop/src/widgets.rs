@@ -2,6 +2,7 @@ use qboy_core::QBoy;
 
 use crate::{app::QBoyAppAction, config::QBoyAppConfig, debug::DebugState};
 
+pub mod bottombar;
 pub mod lcd;
 pub mod toolbar;
 

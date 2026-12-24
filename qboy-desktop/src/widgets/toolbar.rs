@@ -8,7 +8,6 @@ use crate::{
 #[derive(Default)]
 pub struct Toolbar {
     pub debug_mode: bool,
-    pub selected_scale: usize,
 }
 
 impl Widget for Toolbar {
@@ -73,35 +72,7 @@ impl Widget for Toolbar {
             });
 
             right.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.checkbox(&mut self.debug_mode, "Debug");
-
-                ui.separator();
-
-                ui.checkbox(&mut config.view.pixel_grid, "Grid");
-
-                let selected_theme = config.view.shade_themes[config.view.selected_theme].clone();
-                let selected_text = Self::theme_label(&selected_theme);
-                egui::ComboBox::from_id_salt("theme_combo")
-                    .selected_text(selected_text)
-                    .show_ui(ui, |ui| {
-                        for (i, theme) in config.view.shade_themes.iter().enumerate() {
-                            ui.selectable_value(
-                                &mut config.view.selected_theme,
-                                i,
-                                Self::theme_label(theme),
-                            );
-                        }
-                    });
-                ui.label("Colors");
-
-                egui::ComboBox::from_id_salt("scale_combo")
-                    .selected_text(config.view.scale.to_string())
-                    .show_ui(ui, |ui| {
-                        for &option in ViewScale::OPTIONS {
-                            ui.selectable_value(&mut config.view.scale, option, option.to_string());
-                        }
-                    });
-                ui.label("Scale");
+                ui.checkbox(&mut self.debug_mode, "Debug Mode");
             });
         });
 

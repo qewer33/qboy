@@ -1,8 +1,15 @@
 use std::fmt::Display;
 
-use crate::{bus::Bus, cpu::Cpu, ppu::Ppu};
+use crate::{bus::Bus, cpu::Cpu};
+
+pub const LCD_WIDTH: usize = 160;
+pub const LCD_HEIGHT: usize = 144;
+pub const LCD_PIXELS: usize = LCD_WIDTH * LCD_HEIGHT;
+pub const LCD_FRAMERATE: f64 = 59.7275;
+pub const LCD_FRAMETIME: f64 = 1000.0 / LCD_FRAMERATE; // ~16.74ms ms per frame
 
 pub type QBoyResult<T> = Result<T, QBoyErr>;
+pub type QBoyFrameBuf = [u8; LCD_PIXELS];
 
 pub enum QBoyErr {
     UnimplementedOpcode(u8),
@@ -62,6 +69,17 @@ impl QBoy {
         QBoy::default()
     }
 
+    pub fn step_frame(&mut self) -> QBoyResult<QBoyFrameBuf> {
+        let mut mcycles: u32 = 0;
+        while !self.bus.ppu.frame_ready && mcycles < 17_556 {
+            mcycles = self.cpu.step(&mut self.bus)? as u32;
+        }
+
+        self.bus.ppu.frame_ready = false;
+
+        Ok(self.bus.ppu.framebuf)
+    }
+
     pub fn step_cpu(&mut self) -> QBoyResult<u8> {
         // step CPU
         let mcycles = self.cpu.step(&mut self.bus)?;
@@ -70,8 +88,7 @@ impl QBoy {
     }
 
     pub fn reset(&mut self) {
-        self.cpu.reset();
-        self.bus.ppu = Ppu::default();
+        *self = Self::default();
     }
 
     pub fn serial_out(&self) -> Vec<u8> {
