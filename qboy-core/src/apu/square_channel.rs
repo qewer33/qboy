@@ -91,7 +91,7 @@ impl SquareChannel {
             self.sweep_timer = self.sweep_pace();
 
             // calculate new period
-            let step = (self.audsweep & 0x07);
+            let step = self.audsweep & 0x07;
             let change = self.shadow_period >> step;
             let new_period = if (self.audsweep >> 3) & 1 == 1 {
                 self.shadow_period - change

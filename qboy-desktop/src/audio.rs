@@ -11,7 +11,7 @@ impl Default for Audio {
         let sink =
             rodio::DeviceSinkBuilder::open_default_sink().expect("failed to open audio output");
         let player = Player::connect_new(&sink.mixer());
-        player.set_volume(0.2); // raw square waves are loud asf
+        player.set_volume(4.);
 
         Self {
             player,

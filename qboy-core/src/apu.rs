@@ -1,6 +1,11 @@
-use crate::{apu::square_channel::SquareChannel, mem::Mem};
+use crate::{
+    apu::{noise_channel::NoiseChannel, square_channel::SquareChannel, wave_channel::WaveChannel},
+    mem::Mem,
+};
 
+mod noise_channel;
 mod square_channel;
+mod wave_channel;
 
 #[derive(Default)]
 pub struct Apu {
@@ -12,6 +17,8 @@ pub struct Apu {
     // channels
     pub ch1: SquareChannel,
     pub ch2: SquareChannel,
+    pub ch3: WaveChannel,
+    pub ch4: NoiseChannel,
     // state
     dec_cycles: u16, // audio decimation cycle counter
     seq_cycles: u16, // frame sequencer cycle counter
@@ -28,6 +35,8 @@ impl Apu {
 
             let ch1_out = self.ch1.step_once();
             let ch2_out = self.ch2.step_once();
+            let ch3_out = self.ch3.step_once();
+            let ch4_out = self.ch4.step_once();
 
             // frame sequencer step
             if self.seq_cycles >= 8192 {
@@ -36,28 +45,46 @@ impl Apu {
                         self.ch1.step_len();
 
                         self.ch2.step_len();
+
+                        self.ch3.step_len();
+
+                        self.ch4.step_len();
                     }
                     2 => {
                         self.ch1.step_len();
                         self.ch1.step_sweep();
 
                         self.ch2.step_len();
+
+                        self.ch3.step_len();
+
+                        self.ch4.step_len();
                     }
                     4 => {
                         self.ch1.step_len();
 
                         self.ch2.step_len();
+
+                        self.ch3.step_len();
+
+                        self.ch4.step_len();
                     }
                     6 => {
                         self.ch1.step_len();
                         self.ch1.step_sweep();
 
                         self.ch2.step_len();
+
+                        self.ch3.step_len();
+
+                        self.ch4.step_len();
                     }
                     7 => {
                         self.ch1.step_env();
 
                         self.ch2.step_env();
+
+                        self.ch4.step_env();
                     }
                     _ => {}
                 }
@@ -74,7 +101,7 @@ impl Apu {
             // decimate to 48khz
             if self.dec_cycles >= 87 {
                 // mix channels
-                let mixed_out = (ch1_out + ch2_out) / 4;
+                let mixed_out = (ch1_out + ch2_out + ch3_out + ch4_out) as f32 / 60.;
 
                 // high pass
                 let sample = mixed_out as f32 / 15.;
@@ -93,7 +120,7 @@ impl Apu {
 impl Mem for Apu {
     fn read(&self, addr: u16) -> u8 {
         match addr {
-            // ch2
+            // ch1
             0xFF10 => self.ch1.audsweep,
             0xFF11 => self.ch1.audlen,
             0xFF12 => self.ch1.audenv,
@@ -104,6 +131,18 @@ impl Mem for Apu {
             0xFF17 => self.ch2.audenv,
             0xFF18 => self.ch2.audlow,
             0xFF19 => self.ch2.audhigh,
+            // ch3
+            0xFF1A => self.ch3.audena,
+            0xFF1B => self.ch3.audlen,
+            0xFF1C => self.ch3.audlevel,
+            0xFF1D => self.ch3.audlow,
+            0xFF1E => self.ch3.audhigh,
+            0xFF30..=0xFF3F => self.ch3.waveram[addr as usize - 0xFF30],
+            // ch4
+            0xFF20 => self.ch4.audlen,
+            0xFF21 => self.ch4.audenv,
+            0xFF22 => self.ch4.audpoly,
+            0xFF23 => self.ch4.audgo,
             _ => 0xFF,
         }
     }
@@ -147,6 +186,46 @@ impl Mem for Apu {
                 // trigger if bit 7 set
                 if (val >> 7) & 1 == 1 && self.ch2.dac_enabled() {
                     self.ch2.trigger();
+                }
+            }
+            // ch3
+            0xFF1A => {
+                self.ch3.audena = val;
+                if !self.ch3.dac_enabled() {
+                    self.ch3.enabled = false;
+                }
+            }
+            0xFF1B => {
+                self.ch3.audlen = val;
+                self.ch3.len = 256 - val as u16;
+            }
+            0xFF1C => self.ch3.audlevel = val,
+            0xFF1D => self.ch3.audlow = val,
+            0xFF1E => {
+                self.ch3.audhigh = val;
+                // trigger if bit 7 set
+                if (val >> 7) & 1 == 1 && self.ch3.dac_enabled() {
+                    self.ch3.trigger();
+                }
+            }
+            0xFF30..=0xFF3F => self.ch3.waveram[addr as usize - 0xFF30] = val,
+            // ch4
+            0xFF20 => {
+                self.ch4.audlen = val;
+                self.ch4.len = 64 - (val & 0x3F);
+            }
+            0xFF21 => {
+                self.ch4.audenv = val;
+                if !self.ch4.dac_enabled() {
+                    self.ch4.enabled = false;
+                }
+            }
+            0xFF22 => self.ch4.audpoly = val,
+            0xFF23 => {
+                self.ch4.audgo = val;
+                // trigger if bit 7 set
+                if (val >> 7) & 1 == 1 && self.ch4.dac_enabled() {
+                    self.ch4.trigger();
                 }
             }
             _ => {}
