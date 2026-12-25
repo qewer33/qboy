@@ -49,7 +49,7 @@ impl Audio {
             return;
         }
 
-        // Browsers suspend AudioContext until a user clicks/types on the page
+        // browsers suspend AudioContext until use interaction
         if self.ctx.state() == AudioContextState::Suspended {
             let _ = self.ctx.resume();
             return;

@@ -9,6 +9,8 @@
     <link data-trunk rel="copy-dir" href="public" />
     <link rel="icon" type="image/png" href="/public/favicon.png" />
 
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
     <!-- embed stuff -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://qboy.qewer.dev" />
@@ -21,6 +23,24 @@
     <meta name="twitter:description" content="qewer33's very own Game Boy emulator written in Rust & WebAssembly." />
     <meta name="twitter:image" content="https://qboy.qewer.dev/public/og-image.png" />
     <meta name="theme-color" content="#8bac0f" />
+
+    <script>
+        const root = document.documentElement;
+        root.dataset.theme = localStorage.getItem("theme") || "dark";
+
+        document.addEventListener("click", (e) => {
+            const btn = e.target.closest("#btn-theme");
+            if (!btn) return;
+            root.dataset.theme = root.dataset.theme === "light" ? "dark" : "light";
+            localStorage.setItem("theme", root.dataset.theme);
+            btn.blur();
+        });
+
+        document.getElementById("settings").addEventListener("toggle", (e) => {
+            if (e.newState === "open") pause();
+            else resume();
+        });
+    </script>
 </head>
 
 <body>
@@ -28,6 +48,7 @@
         <div class="tool-btns">
             <button id="run-btn">Run</button>
             <button id="stop-btn">Stop</button>
+            <button type="button" popovertarget="settings">Settings</button>
         </div>
         <input id="rom-input" type="file" accept=".gb" autocomplete="off" tabindex="-1" />
     </header>
@@ -61,10 +82,26 @@
         <p id="footer-text">
             built by
             <a href="https://qewer.dev" target="_blank" rel="noopener noreferrer">qewer33</a>
-            •
-            <a href="https://github.com/qewer33/qboy" target="_blank" rel="noopener noreferrer">star QBoy on Github</a>
+            • star on
+            <a href="https://github.com/qewer33/qboy" target="_blank" rel="noopener noreferrer">Github</a>
         </p>
     </footer>
+
+    <div id="settings" class="settings" popover>
+        <div class="settings-row">
+            <span>Theme</span>
+            <button id="btn-theme" type="button" aria-label="Switch theme"></button>
+        </div>
+        <div class="settings-row">
+            <label for="palette">Palette</label>
+            <select id="color-select" name="colors">
+              <option value="dmg-green">DMG Green</option>
+              <option value="dmg-authentic">DMG Authentic</option>
+              <option value="black-white">Black & White</option>
+            </select>
+        </div>
+        <button type="button" popovertarget="settings" popovertargetaction="hide">Close</button>
+    </div>
 </body>
 
 </html>

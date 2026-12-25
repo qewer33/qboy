@@ -11,65 +11,37 @@ use wasm_bindgen::{Clamped, JsCast};
 use wasm_bindgen_futures::spawn_local;
 use web_sys::{
     CanvasRenderingContext2d, Document, HtmlButtonElement, HtmlCanvasElement, HtmlElement,
-    HtmlInputElement, ImageData, KeyboardEvent, PointerEvent,
+    HtmlInputElement, HtmlSelectElement, ImageData, KeyboardEvent, PointerEvent,
 };
 
-use crate::audio::Audio;
+use crate::{audio::Audio, lcd::Lcd};
 
 mod audio;
-mod canvas;
-
-const LCD_PALETTE: [&[u8; 3]; 4] = [
-    &[224, 248, 208],
-    &[136, 192, 112],
-    &[52, 104, 86],
-    &[8, 24, 32],
-];
+mod input;
+mod lcd;
 
 fn main() {
+    console_error_panic_hook::set_once();
+
     let document = web_sys::window().unwrap().document().unwrap();
-    let canvas: HtmlCanvasElement = document
-        .get_element_by_id("lcd")
-        .unwrap()
-        .dyn_into()
-        .unwrap();
-    let ctx: CanvasRenderingContext2d = canvas
-        .get_context("2d")
-        .unwrap()
-        .unwrap()
-        .dyn_into()
-        .unwrap();
 
     let boy = Rc::new(RefCell::new(QBoy::default()));
     let running = Rc::new(RefCell::new(false));
 
+    let lcd = Rc::new(RefCell::new(Lcd::new(&document)));
     let audio = Rc::new(RefCell::new(Audio::default()));
 
     setup_controls(
         &document,
         Rc::clone(&boy),
+        Rc::clone(&lcd),
         Rc::clone(&audio),
         Rc::clone(&running),
     );
     setup_inputs(Rc::clone(&boy));
     setup_touch_buttons(&document, Rc::clone(&boy));
     setup_dpad(&document, Rc::clone(&boy));
-    schedule_frame(
-        ctx,
-        Rc::clone(&boy),
-        Rc::clone(&audio),
-        Rc::clone(&running),
-        0.0,
-    );
-
-    update_canvas_scale(&canvas);
-
-    // canvas resize handler
-    let canvas_resize = canvas.clone();
-    let on_resize = EventListener::new(&web_sys::window().unwrap(), "resize", move |_| {
-        update_canvas_scale(&canvas_resize);
-    });
-    std::mem::forget(on_resize);
+    Lcd::schedule_frame(lcd, boy, Rc::clone(&audio), Rc::clone(&running), 0.0);
 
     // document visibility handler
     let doc_vis = document.clone();
@@ -94,66 +66,10 @@ fn main() {
     std::mem::forget(on_win_focus);
 }
 
-fn schedule_frame(
-    ctx: CanvasRenderingContext2d,
-    boy: Rc<RefCell<QBoy>>,
-    audio: Rc<RefCell<Audio>>,
-    running: Rc<RefCell<bool>>,
-    mut last_time: f64,
-) {
-    let handle = request_animation_frame(move |timestamp| {
-        // set initial last time
-        if last_time == 0.0 {
-            last_time = timestamp;
-        }
-
-        // calculate time delta
-        let mut dt = (timestamp - last_time).min(LCD_FRAMETIME * 4.0);
-
-        // check if frametime passed
-        if dt >= LCD_FRAMETIME {
-            while dt >= LCD_FRAMETIME {
-                // step boy and draw frame
-                if *running.borrow() {
-                    if let Ok(fb) = boy.borrow_mut().step_frame() {
-                        draw_frame(*fb, &ctx);
-                    }
-                    audio.borrow_mut().push(boy.borrow_mut().audio_samples());
-                }
-                dt -= LCD_FRAMETIME;
-            }
-            last_time = timestamp - dt; // set new last time
-        }
-
-        schedule_frame(ctx, boy, audio, running, last_time); // recurse
-    });
-
-    std::mem::forget(handle);
-}
-
-fn draw_frame(fb: [u8; LCD_PIXELS], ctx: &CanvasRenderingContext2d) {
-    // create image fb from boy fb and palette
-    let mut framebuffer = [0u8; LCD_PIXELS * 4];
-    for (i, pixel) in framebuffer.chunks_exact_mut(4).enumerate() {
-        let color = LCD_PALETTE[fb[i] as usize];
-        pixel.copy_from_slice(&[color[0], color[1], color[2], 255]);
-    }
-
-    // create image data from fb
-    let data = ImageData::new_with_u8_clamped_array_and_sh(
-        Clamped(&framebuffer),
-        LCD_WIDTH as u32,
-        LCD_HEIGHT as u32,
-    )
-    .unwrap();
-
-    // put image data to canvas
-    ctx.put_image_data(&data, 0.0, 0.0).unwrap();
-}
-
 fn setup_controls(
     document: &Document,
     boy: Rc<RefCell<QBoy>>,
+    lcd: Rc<RefCell<Lcd>>,
     audio: Rc<RefCell<Audio>>,
     running: Rc<RefCell<bool>>,
 ) {
@@ -221,34 +137,25 @@ fn setup_controls(
         focus_canvas();
     });
 
+    // color select
+    let color_input: HtmlSelectElement = document
+        .get_element_by_id("color-select")
+        .unwrap()
+        .dyn_into()
+        .unwrap();
+
+    let color_input_clone = color_input.clone();
+    let lcd_color_select = Rc::clone(&lcd);
+    let on_color_change = EventListener::new(&color_input, "change", move |_| {
+        let selected = color_input_clone.selected_index() as usize;
+        lcd_color_select.borrow_mut().selected_palette = selected;
+    });
+
     // keep all three listeners alive for the lifetime of the page
     std::mem::forget(on_rom_change);
     std::mem::forget(on_run);
     std::mem::forget(on_stop);
-}
-
-fn update_canvas_scale(canvas: &HtmlCanvasElement) {
-    let window = web_sys::window().unwrap();
-    let vw = window.inner_width().unwrap().as_f64().unwrap();
-    let vh = window.inner_height().unwrap().as_f64().unwrap();
-
-    // set available w/h
-    let avail_w = vw;
-    let avail_h = (vh - 80.0).max(LCD_HEIGHT as f64);
-
-    // find largest integer scale
-    let scale_x = (avail_w / LCD_WIDTH as f64).floor() as u32;
-    let scale_y = (avail_h / LCD_HEIGHT as f64).floor() as u32;
-    let scale = scale_x.min(scale_y).max(1);
-
-    // scale via css
-    let style = canvas.style();
-    style
-        .set_property("width", &format!("{}px", LCD_WIDTH as u32 * scale))
-        .unwrap();
-    style
-        .set_property("height", &format!("{}px", LCD_HEIGHT as u32 * scale))
-        .unwrap();
+    std::mem::forget(on_color_change);
 }
 
 fn map_key(code: &str) -> Option<QBoyJoypadButton> {

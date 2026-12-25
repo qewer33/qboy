@@ -22,6 +22,7 @@ web-sys = { version = "0.3", features = [
     "HtmlElement",
     "HtmlInputElement",
     "HtmlButtonElement",
+    "HtmlSelectElement",
     "FileList",
     "File",
     "Blob",
@@ -42,3 +43,4 @@ web-sys = { version = "0.3", features = [
 gloo-render = "0.3.1"
 gloo-events = "0.3.1"
 gloo-file = { version = "0.4.1", features = ["futures"] }
+console_error_panic_hook = "0.1.7"

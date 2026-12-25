@@ -2,9 +2,48 @@
 
 :root {
     --font-content: "Press Start 2P", system-ui;
+
+    /* page */
     --bg-primary: #0f0f0f;
-    --fg-primary: #ffffff;
-;
+    --fg-primary: #f4f2ec;
+
+    /* buttons + dpad */
+    --btn-top: #343232;
+    --btn-bottom: #262626;
+    --btn-pressed: #111;
+    --btn-text: #f4f2ec;
+    --btn-text-pressed: #d0cdd4;
+    --btn-rim: #4a4a4a;
+    --btn-shadow: #000;
+
+    /* dpad details */
+    --dpad-arrow: #181818;
+    --dpad-dish-top: #121212;
+    --dpad-dish-bottom: #2b2a2a;
+}
+:root[data-theme="light"] {
+    --bg-primary: #c9c6bd;
+    --fg-primary: #2b2f6b;
+    --btn-top: #75727c;
+    --btn-bottom: #625f69;
+    --btn-pressed: #4d4a54;
+    --btn-text: #f4f2ec;
+    --btn-text-pressed: #d0cdd4;
+    --btn-rim: #e6e3da;
+    --btn-shadow: rgba(0, 0, 0, 0.35);
+
+    .dpad {
+        --btn-top: #343232;
+        --btn-bottom: #262626;
+        --btn-pressed: #111;
+        --btn-rim: #4a4a4a;
+    }
+    .round-btn {
+        --btn-top: #a3245a;
+        --btn-bottom: #861a48;
+        --btn-pressed: #5e1032;
+    }
+    .lcd { border-color: #5c5a66; }
 }
 
 * {
@@ -15,7 +54,7 @@
 
 body {
     width: 100%;
-    height: 100vh;
+    height: 100dvh;
     margin: 0;
     display: flex;
     flex-direction: column;
@@ -25,66 +64,32 @@ body {
 }
 
 button {
-    border: none;
-    border-radius: 0;
-    padding: 8px 16px;
     user-select: none;
     -webkit-user-select: none;
     touch-action: none;
 }
-
-button, input[type="file"]::file-selector-button {
-    border: 1px solid #616261;
-    -webkit-border-radius: 6px;
-    -moz-border-radius: 6px;
+button, select, input[type="file"]::file-selector-button {
+    padding: 10px;
+    border: 0;
     border-radius: 6px;
     font-size: 12px;
-    padding: 10px 10px 10px 10px;
-    text-decoration: none;
-    display: inline-block;
-    text-shadow: -1px -1px 0 rgba(0, 0, 0, 0.3);
-    color: #ffffff;
-    background-color: #7d7e7d;
-    background-image: -webkit-gradient(
-        linear,
-        left top,
-        left bottom,
-        from(#7d7e7d),
-        to(#0e0e0e)
-    );
-    background-image: -webkit-linear-gradient(top, #7d7e7d, #0e0e0e);
-    background-image: -moz-linear-gradient(top, #7d7e7d, #0e0e0e);
-    background-image: -ms-linear-gradient(top, #7d7e7d, #0e0e0e);
-    background-image: -o-linear-gradient(top, #7d7e7d, #0e0e0e);
-    background-image: linear-gradient(to bottom, #7d7e7d, #0e0e0e);
-    filter: progid:DXImageTransform.Microsoft.gradient(GradientType=0,startColorstr=#7d7e7d, endColorstr=#0e0e0e);
+    color: var(--btn-text);
+    text-shadow: 0 -1px 0 var(--btn-shadow);
+    background: linear-gradient(var(--btn-top), var(--btn-bottom));
+    box-shadow: 0 1px 0 var(--btn-rim), 0 0 4px 1px var(--btn-shadow);
+}
+button.pressed, button:active, select:active, input[type="file"]::file-selector-button:active {
+    color: var(--btn-text-pressed);
+    background: linear-gradient(var(--btn-pressed), var(--btn-bottom));
 }
 
-button.pressed, button:active, input[type="file"]::file-selector-button:active {
-    border: 1px solid #4a4b4a;
-    background-color: #646464;
-    background-image: -webkit-gradient(
-        linear,
-        left top,
-        left bottom,
-        from(#646464),
-        to(#282828)
-    );
-    background-image: -webkit-linear-gradient(top, #646464, #282828);
-    background-image: -moz-linear-gradient(top, #646464, #282828);
-    background-image: -ms-linear-gradient(top, #646464, #282828);
-    background-image: -o-linear-gradient(top, #646464, #282828);
-    background-image: linear-gradient(to bottom, #646464, #282828);
-    filter: progid:DXImageTransform.Microsoft.gradient(GradientType=0,startColorstr=#646464, endColorstr=#282828);
-}
-
+input[type="file"] { padding: 4px 0; }
 input[type="file"]::file-selector-button {
     font-family: var(--font-content);
     margin-right: 12px;
 }
 
 .toolbar {
-    flex: 1;
     width: 100%;
     display: flex;
     flex-direction: column;
@@ -96,15 +101,23 @@ input[type="file"]::file-selector-button {
 
 .tool-btns {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
     gap: 10px;
 }
 
+#btn-theme { min-width: 92px; }
+#btn-theme::after { content: "Dark"; }
+:root[data-theme="light"] #btn-theme::after { content: "Light"; }
+
 .lcd {
     image-rendering: pixelated;
     image-rendering: crisp-edges;
-    border: 5px solid #ffffff;
+    border: 5px solid var(--fg-primary);
+    width: max(160px, round(down, min(100vw - 440px, (100vh - 200px) * 160 / 144), 160px)) !important; /* integer scaling */
+    height: auto !important;
+    outline: none;
 }
 
 .console, .console button {
@@ -114,6 +127,7 @@ input[type="file"]::file-selector-button {
 }
 
 .console {
+    flex: 1;
     display: grid;
     grid-template-areas:
         "left center right"
@@ -124,7 +138,7 @@ input[type="file"]::file-selector-button {
     justify-items: center;
     padding: 16px;
     box-sizing: border-box;
-    width: 100vw;
+    width: 100%;
     row-gap: 24px;
 }
 
@@ -155,15 +169,35 @@ input[type="file"]::file-selector-button {
 
 .dpad {
     display: grid;
-    grid-template-columns: repeat(3, 48px);
-    grid-template-rows: repeat(3, 48px);
+    grid-template: repeat(3, 48px) / repeat(3, 48px);
+    filter: drop-shadow(0 1px 0 var(--btn-rim)) drop-shadow(0 0 3px var(--btn-shadow));
 }
-.dpad-btn.up    { grid-area: 1 / 2; }
-.dpad-btn.left  { grid-area: 2 / 1; }
-.dpad-center    { grid-area: 2 / 2; background: #2c2c2c; }
-.dpad-btn.right { grid-area: 2 / 3; }
-.dpad-btn.down  { grid-area: 3 / 2; }
-
+.dpad .dpad-btn {
+    position: relative;
+    border: 0;
+    font-size: 0;
+    border-radius: var(--r);
+    background: linear-gradient(var(--dir), var(--tip, var(--btn-top)), var(--btn-bottom));
+    box-shadow: none;
+}
+.dpad .up    { grid-area: 1 / 2; --dir: to bottom; --r: 6px 6px 0 0; --arrow: 50% 0, 100% 100%, 0 100%; }
+.dpad .left  { grid-area: 2 / 1; --dir: to right;  --r: 6px 0 0 6px; --arrow: 0 50%, 100% 0, 100% 100%; }
+.dpad .right { grid-area: 2 / 3; --dir: to left;   --r: 0 6px 6px 0; --arrow: 100% 50%, 0 0, 0 100%; }
+.dpad .down  { grid-area: 3 / 2; --dir: to top;    --r: 0 0 6px 6px; --arrow: 0 0, 100% 0, 50% 100%; }
+.dpad-btn::before, .dpad-btn::after {
+    content: "";
+    position: absolute;
+    inset: 25%;
+    clip-path: polygon(var(--arrow));
+    background: var(--dpad-arrow);
+}
+.dpad-btn::before { background: var(--btn-rim); translate: 0 1px; }
+.dpad-center {
+    grid-area: 2 / 2;
+    background: radial-gradient(circle closest-side, transparent 62%, var(--btn-bottom) 66%),
+                linear-gradient(var(--dpad-dish-top), var(--dpad-dish-bottom));
+}
+.dpad .dpad-btn:active, .dpad .dpad-btn.pressed { --tip: var(--btn-pressed); }
 .dpad-btn, .round-btn, .pill-btn {
     cursor: pointer;
 }
@@ -185,88 +219,85 @@ footer {
     margin-bottom: 24px;
 }
 
+.settings {
+    width: min(320px, 100vw - 23px);
+    box-sizing: border-box;
+    padding: 16px;
+    border: 4px solid var(--fg-primary);
+    border-radius: 6px;
+    background: var(--bg-primary);
+}
+.settings:popover-open {
+    display: grid;
+    gap: 16px;
+}
+.settings::backdrop {
+    background: rgba(0, 0, 0, 0.6);
+}
+.settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.settings-row select {
+    min-width: 0;
+    max-width: 160px;
+}
+
 /* mobile layout */
 @media (orientation: portrait) {
-    *, button, input[type="file"]::file-selector-button {
-        font-size: 22px;
-    }
-
-    button, input[type="file"]::file-selector-button {
-        padding: 18px;;
-    }
-
     body {
-        height: 100dvh;
-        justify-content: flex-start;
         padding: 12px;
         box-sizing: border-box;
     }
 
     .toolbar {
-        gap: 24px;
-        margin-top: 24px;
+        flex: none;
+        margin-top: 0;
     }
 
-    .tool-btns {
-        gap: 24px;
+    input[type="file"] {
+        font-size: 10px;
+        max-width: 100%;
     }
 
     .console {
-        display: grid;
+        flex: 1;
         grid-template-areas:
             "screen screen"
             "left   right"
-            "menu    menu";
-        grid-template-rows: auto 1fr;
+            "menu   menu";
+        grid-template-rows: auto 1fr auto;
         grid-template-columns: 1fr 1fr;
         width: 100%;
-        height: 100%;
-        padding: 10% 12px;
-        gap: 16px;
+        padding: 12px 0;
+        gap: 16px 0;
     }
 
     .console .center {
         grid-area: screen;
         display: flex;
-        flex-direction: column;
-        align-items: center;
+        justify-content: center;
         width: 100%;
     }
+
+    .console > .left  { justify-self: start; }
+    .console > .right { justify-self: end; }
+    .ab-btns { gap: 16px; margin-right: -2px; }
 
     .lcd {
-        width: 100%;
-        height: auto;
-        object-fit: contain;
+        width: min(100%, 50dvh) !important;
+        height: auto !important;
+        box-sizing: border-box;
     }
 
-    .dpad {
-        grid-template-columns: repeat(3, 100px);
-        grid-template-rows: repeat(3, 100px);
-    }
+    .dpad { grid-template: repeat(3, 52px) / repeat(3, 52px); }
+    .round-btn { width: 64px; height: 64px; }
+    .ab-btns { gap: 16px; }
 
-    .dpad-btn {
-        font-size: 32px;
+    footer {
+        margin-bottom: -4px;
     }
-
-    .ab-btns {
-        gap: 64px;
-    }
-
-    .round-btn {
-        width: 128px;
-        height: 128px;
-        font-size: 32px;
-    }
-
-    .menu-btns {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        grid-area: menu;
-        gap: 64px;
-    }
-
-    .menu-btns button {
-        font-size: 24px;
-    }
+    footer, footer * { font-size: 9px; }
 }
