@@ -24,20 +24,47 @@
 </head>
 
 <body>
-    <div id="toolbar">
-        <button id="run-btn">Run</button>
-        <button id="stop-btn">Stop</button>
-    </div>
-    <input id="rom-input" type="file" accept=".gb" autocomplete="off" tabindex="-1" />
-    <canvas id="lcd" width="160" height="144" tabindex="0" ></canvas>
-    <div>
+    <header class="toolbar">
+        <div class="tool-btns">
+            <button id="run-btn">Run</button>
+            <button id="stop-btn">Stop</button>
+        </div>
+        <input id="rom-input" type="file" accept=".gb" autocomplete="off" tabindex="-1" />
+    </header>
+
+    <main id="console" class="console">
+        <div class="left">
+            <div class="dpad">
+                <button id="btn-up" class="dpad-btn up" aria-label="Up">▲</button>
+                <button id="btn-left" class="dpad-btn left" aria-label="Left">◀</button>
+                <div class="dpad-center"></div>
+                <button id="btn-right" class="dpad-btn right" aria-label="Right">▶</button>
+                <button id="btn-down" class="dpad-btn down" aria-label="Down">▼</button>
+            </div>
+        </div>
+        <div class="center">
+            <canvas id="lcd" class="lcd" width="160" height="144" tabindex="0" ></canvas>
+        </div>
+        <div class="right">
+            <div class="ab-btns">
+                <button id="btn-b" class="round-btn">B</button>
+                <button id="btn-a" class="round-btn">A</button>
+            </div>
+        </div>
+        <div class="menu-btns">
+            <button id="btn-select" class="pill-btn">SELECT</button>
+            <button id="btn-start" class="pill-btn">START</button>
+        </div>
+    </main>
+
+    <footer>
         <p id="footer-text">
             built by
             <a href="https://qewer.dev" target="_blank" rel="noopener noreferrer">qewer33</a>
             •
             <a href="https://github.com/qewer33/qboy" target="_blank" rel="noopener noreferrer">star QBoy on Github</a>
         </p>
-    </div>
+    </footer>
 </body>
 
 </html>
