@@ -1,6 +1,6 @@
 use std::fmt::Display;
 
-use crate::{bus::Bus, cpu::Cpu};
+use crate::{bus::Bus, cartridge::Cartridge, cpu::Cpu};
 
 pub const LCD_WIDTH: usize = 160;
 pub const LCD_HEIGHT: usize = 144;
@@ -69,15 +69,15 @@ impl QBoy {
         QBoy::default()
     }
 
-    pub fn step_frame(&mut self) -> QBoyResult<QBoyFrameBuf> {
+    pub fn step_frame(&mut self) -> QBoyResult<&QBoyFrameBuf> {
         let mut mcycles: u32 = 0;
         while !self.bus.ppu.frame_ready && mcycles < 17_556 {
-            mcycles = self.cpu.step(&mut self.bus)? as u32;
+            mcycles += self.cpu.step(&mut self.bus)? as u32;
         }
 
         self.bus.ppu.frame_ready = false;
 
-        Ok(self.bus.ppu.framebuf)
+        Ok(&self.bus.ppu.framebuf)
     }
 
     pub fn step_cpu(&mut self) -> QBoyResult<u8> {
@@ -87,8 +87,18 @@ impl QBoy {
         Ok(mcycles)
     }
 
+    pub fn load_rom(&mut self, bytes: Vec<u8>) -> QBoyResult<()> {
+        let cartridge = Cartridge::from_bytes(bytes)?;
+        self.bus.cartridge = cartridge;
+        Ok(())
+    }
+
     pub fn reset(&mut self) {
         *self = Self::default();
+    }
+
+    pub fn audio_samples(&mut self) -> Vec<f32> {
+        std::mem::take(&mut self.bus.apu.samples)
     }
 
     pub fn serial_out(&self) -> Vec<u8> {

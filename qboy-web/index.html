@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <title>QBoy Emulator</title>
+    <link data-trunk rel="css" href="style.css" />
+    <link data-trunk rel="rust" />
+</head>
+
+<body>
+    <div id="toolbar">
+        <button id="run-btn">Run</button>
+        <button id="stop-btn">Stop</button>
+    </div>
+    <input id="rom-input" type="file" accept=".gb" autocomplete="off" tabindex="-1" />
+    <canvas id="lcd" width="160" height="144" tabindex="0" ></canvas>
+    <div>
+        <p id="footer-text">
+            built by
+            <a href="https://qewer.dev" target="_blank" rel="noopener noreferrer">qewer33</a>
+            •
+            <a href="https://github.com/qewer33/qboy" target="_blank" rel="noopener noreferrer">star QBoy on Github</a>
+        </p>
+    </div>
+</body>
+
+</html>

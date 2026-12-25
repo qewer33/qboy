@@ -1,0 +1,41 @@
+[package]
+name = "qboy-web"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+qboy-core = { path = "../qboy-core", features = ["serde"] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = [
+    "Window",
+    "Document",
+    "KeyboardEvent",
+    "Performance",
+    "Element",
+    "Event",
+    "EventTarget",
+    "HtmlElement",
+    "HtmlInputElement",
+    "HtmlButtonElement",
+    "FileList",
+    "File",
+    "Blob",
+    "HtmlCanvasElement",
+    "CanvasRenderingContext2d",
+    "ImageData",
+    "CssStyleDeclaration",
+    "AudioContext",
+    "AudioContextOptions",
+    "AudioContextState",
+    "AudioBuffer",
+    "AudioBufferSourceNode",
+    "AudioDestinationNode",
+    "AudioNode",
+    "GainNode",
+    "AudioParam",
+] }
+gloo-render = "0.3.1"
+gloo-events = "0.3.1"
+gloo-file = { version = "0.4.1", features = ["futures"] }

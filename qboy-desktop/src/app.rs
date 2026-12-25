@@ -82,7 +82,7 @@ impl eframe::App for QBoyApp {
             self.update_lcd(ui);
 
             let samples = std::mem::take(&mut self.boy.bus.apu.samples);
-            self.audio.push(samples);
+            self.audio.push(self.boy.audio_samples());
 
             ui.request_repaint(); // continous mode
         }
