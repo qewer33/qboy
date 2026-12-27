@@ -83,10 +83,9 @@ impl Cpu {
     }
 
     /// interrupt handler
+    #[inline]
     fn handle_interrupts(&mut self, mem: &mut Bus) -> bool {
-        let ie = mem.read(0xFFFF);
-        let iflag = mem.read(0xFF0F);
-        let pending = ie & iflag & 0x1F; // interrupt pending if bit set on both ie & if
+        let pending = mem.ie & mem.iflag & 0x1F; // interrupt pending if bit set on both ie & if
 
         if pending == 0 {
             return false;
@@ -98,8 +97,15 @@ impl Cpu {
         }
 
         // service interrupt
+        self.service_interrupt(pending, mem);
+
+        true
+    }
+
+    #[inline(never)]
+    fn service_interrupt(&mut self, pending: u8, mem: &mut Bus) {
         let bit = pending.trailing_zeros(); // lowest bit is highest priority
-        mem.write(0xFF0F, iflag & !(1 << bit)); // clear interrupt flag
+        mem.write(0xFF0F, mem.iflag & !(1 << bit)); // clear interrupt flag
         self.ime = false;
 
         let ret = if self.halt_bug {
@@ -112,8 +118,6 @@ impl Cpu {
         self.stack_push16(mem, ret);
         self.regs.pc = 0x0040 + (bit as u16) * 8; // 40, 48, 50, 58, 60
         self.ensure_mcycles(5, mem);
-
-        true
     }
 
     /// fetch the byte at pc
