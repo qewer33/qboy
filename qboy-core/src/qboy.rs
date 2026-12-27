@@ -116,4 +116,8 @@ impl QBoy {
     pub fn release_joypad_button(&mut self, button: QBoyJoypadButton) {
         self.bus.joypad.release(button);
     }
+
+    pub fn disable_apu_emulation(&mut self) {
+        self.bus.apu.disable_emulate = true;
+    }
 }

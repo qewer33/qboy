@@ -9,6 +9,7 @@ mod wave_channel;
 
 #[derive(Default)]
 pub struct Apu {
+    pub disable_emulate: bool,
     pub samples: Vec<f32>,
     // registers
     pub audvol: u8,
@@ -28,6 +29,10 @@ pub struct Apu {
 
 impl Apu {
     pub fn step(&mut self, tcycles: u16) {
+        if self.disable_emulate {
+            return;
+        }
+
         for _ in 0..tcycles {
             // increment interal cycle counters
             self.dec_cycles = self.dec_cycles.wrapping_add(1);
