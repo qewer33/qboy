@@ -7,6 +7,10 @@ impl Cpu {
         self.mcycle += 1;
         // step the bus by 4 tcycles
         mem.step(4);
+        // ROM fast path
+        if addr < 0x8000 {
+            return mem.cartridge.read(addr);
+        }
         // peripherals may be behind, catch up before accessing them
         if mem.needs_catch_up(addr) {
             mem.catch_up();

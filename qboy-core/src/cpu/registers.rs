@@ -121,10 +121,7 @@ impl Registers {
     }
 
     pub fn set_flags(&mut self, zero: bool, sub: bool, hcarry: bool, carry: bool) {
-        self.set_f_zero(zero);
-        self.set_f_sub(sub);
-        self.set_f_hcarry(hcarry);
-        self.set_f_carry(carry);
+        self.f = (zero as u8) << 7 | (sub as u8) << 6 | (hcarry as u8) << 5 | (carry as u8) << 4;
     }
 
     pub fn set_f_zero(&mut self, val: bool) {
