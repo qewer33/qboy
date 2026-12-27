@@ -22,6 +22,7 @@ impl Cpu {
     }
 
     /// pass mcycles (used for matching missed instr cycles)
+    #[inline]
     pub(super) fn pass_mcycles(&mut self, count: u8, mem: &mut Bus) {
         // increment mcycle by count
         self.mcycle += count;
@@ -30,7 +31,12 @@ impl Cpu {
     }
 
     /// set mcycles to a specific value
+    #[inline]
     pub(super) fn ensure_mcycles(&mut self, count: u8, mem: &mut Bus) {
+        // early return
+        if self.mcycle == count {
+            return;
+        }
         // get old cycle count
         let p_mcycle = self.mcycle;
         // set mcycles to target

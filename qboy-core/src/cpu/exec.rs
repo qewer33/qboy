@@ -37,7 +37,7 @@ impl Cpu {
 
             // load instructions
             // LD r8 r8
-            0x40..=0x7F if opcode != 0x76 => {
+            0x40..=0x7F => {
                 // get reg bits
                 let dest_bits = (opcode >> 3) & 0x07;
                 let src_bits = opcode & 0x07;
@@ -46,7 +46,7 @@ impl Cpu {
                 self.write_reg_bits(mem, dest_bits, val);
             }
             // LD r8 u8
-            0x00..=0x3F if (opcode & 0x07) == 0x06 => {
+            0x06 | 0x0E | 0x16 | 0x1E | 0x26 | 0x2E | 0x36 | 0x3E => {
                 // get reg bits
                 let dest_bits = (opcode >> 3) & 0x07;
                 // fetch operand
@@ -55,7 +55,7 @@ impl Cpu {
                 self.write_reg_bits(mem, dest_bits, val);
             }
             // LD r16 u16
-            0x00..=0x3F if (opcode & 0x0F) == 0x01 => {
+            0x01 | 0x11 | 0x21 | 0x31 => {
                 // get reg16 bits
                 let dest_bits = (opcode >> 4) & 0x03;
                 // fetch operand
@@ -125,7 +125,6 @@ impl Cpu {
                 let addr = self.fetch16(mem);
                 // write value of a to addr
                 self.write_cycle(mem, addr, self.regs.a);
-                self.ensure_mcycles(4, mem);
             }
             // LD a (u16)
             0xFA => {
@@ -135,7 +134,6 @@ impl Cpu {
                 let val = self.read_cycle(mem, addr);
                 // write value to a
                 self.regs.a = val;
-                self.ensure_mcycles(4, mem);
             }
             // LD (FF00+u8) a
             // LDH u8 a
@@ -144,7 +142,6 @@ impl Cpu {
                 let addr_off = self.fetch(mem);
                 // write value of a to addr
                 self.write_cycle(mem, 0xFF00 + (addr_off as u16), self.regs.a);
-                self.ensure_mcycles(3, mem);
             }
             // LD a (FF00+u8)
             // LDH a u8
@@ -155,14 +152,12 @@ impl Cpu {
                 let val = self.read_cycle(mem, 0xFF00 + (addr_off as u16));
                 // write value to a
                 self.regs.a = val;
-                self.ensure_mcycles(3, mem);
             }
             // LD (FF00+c) a
             // LDH (c) a
             0xE2 => {
                 // write value of a to addr
                 self.write_cycle(mem, 0xFF00 + (self.regs.c as u16), self.regs.a);
-                self.ensure_mcycles(2, mem);
             }
             // LD a (FF00+c)
             // LDH a (c)
@@ -171,7 +166,6 @@ impl Cpu {
                 let val = self.read_cycle(mem, 0xFF00 + (self.regs.c as u16));
                 // write value to a
                 self.regs.a = val;
-                self.ensure_mcycles(2, mem);
             }
 
             // jumps & subroutine instructions
@@ -289,7 +283,7 @@ impl Cpu {
                 self.ensure_mcycles(4, mem);
             }
             // RST vec
-            0xC0..=0xFF if (opcode & 0x07) == 0x07 => {
+            0xC7 | 0xCF | 0xD7 | 0xDF | 0xE7 | 0xEF | 0xF7 | 0xFF => {
                 // get target bits
                 let target_bits = (opcode >> 3) & 0x07;
                 // get target address
@@ -391,7 +385,7 @@ impl Cpu {
                 self.regs.set_flags(zero, true, hcarry, carry);
             }
             // INC r8
-            0x00..=0x3F if (opcode & 0x07) == 0x04 => {
+            0x04 | 0x0C | 0x14 | 0x1C | 0x24 | 0x2C | 0x34 | 0x3C => {
                 // get reg val
                 let reg_bits = (opcode >> 3) & 0x07;
                 let val = self.read_reg_bits(mem, reg_bits);
@@ -403,7 +397,7 @@ impl Cpu {
                     .set_flags(zero, false, hcarry, self.regs.f_carry());
             }
             // DEC r8
-            0x00..=0x3F if (opcode & 0x07) == 0x05 => {
+            0x05 | 0x0D | 0x15 | 0x1D | 0x25 | 0x2D | 0x35 | 0x3D => {
                 // get reg val
                 let reg_bits = (opcode >> 3) & 0x07;
                 let val = self.read_reg_bits(mem, reg_bits);
@@ -589,7 +583,6 @@ impl Cpu {
                 // write val to reg
                 let reg_bits = (opcode >> 4) & 0x03;
                 self.write_reg16_bits(reg_bits, val);
-                self.ensure_mcycles(3, mem);
             }
             // POP af
             0xF1 => {
@@ -597,7 +590,6 @@ impl Cpu {
                 let val = self.stack_pop16(mem);
                 // set af to val
                 self.regs.set_af(val);
-                self.ensure_mcycles(3, mem);
             }
             // ADD sp i8
             0xE8 => {
