@@ -75,8 +75,8 @@ impl Cpu {
                 self.ime_pending = ImePendingState::NotPending;
             }
         } else {
-            // consume cycle
-            self.pass_mcycles(1, mem);
+            // skip straight to next event
+            self.pass_mcycles(mem.mcycles_until_event(), mem);
         }
 
         Ok(self.mcycle)

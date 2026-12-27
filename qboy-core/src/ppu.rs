@@ -85,6 +85,11 @@ impl Ppu {
     // the actual step function not inlined
     #[inline(never)]
     fn step_events(&mut self, tcycles: u16) {
+        // jump to event
+        let dist = self.next_dots - self.dots;
+        self.dots = self.next_dots;
+        let tcycles = tcycles - dist;
+
         for _ in 0..(tcycles / 4) {
             // store previous mode
             let pmode = self.mode;
@@ -115,6 +120,14 @@ impl Ppu {
             253..=456 => 456,
             _ => 0,
         };
+    }
+
+    pub fn cycles_until_event(&self) -> u16 {
+        if !self.lcd_on {
+            456
+        } else {
+            self.next_dots - self.dots
+        }
     }
 }
 

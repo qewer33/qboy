@@ -26,6 +26,8 @@ pub struct Bus {
     wram: [u8; 0x2000],
     hram: [u8; 0x7F],
     temp_io: [u8; 0x80], // temp IO register
+    pending: u16,        // cycles passed but not yet given to the peripherals
+    until_event: u16,    // cycles we can wait before a peripheral does something
 }
 
 impl Default for Bus {
@@ -42,12 +44,26 @@ impl Default for Bus {
             ie: 0,
             iflag: 0,
             temp_io: [0; 0x80],
+            pending: 0,
+            until_event: 0,
         }
     }
 }
 
 impl Bus {
     pub fn step(&mut self, tcycles: u16) {
+        self.pending += tcycles;
+
+        if self.pending > self.until_event {
+            self.catch_up();
+        }
+    }
+
+    /// give all pending cycles to the peripherals at once
+    pub fn catch_up(&mut self) {
+        let tcycles = self.pending;
+        self.pending = 0;
+
         // timer
         self.timer.step(tcycles);
         if let Some(irq) = self.timer.irq {
@@ -68,6 +84,12 @@ impl Bus {
 
         // apu
         self.apu.step(tcycles);
+
+        // set until event
+        self.until_event = self
+            .ppu
+            .cycles_until_event()
+            .min(self.timer.cycles_until_event())
     }
 
     fn raise_interrupt(&mut self, irq: Interrupt) {
@@ -80,6 +102,17 @@ impl Bus {
             Interrupt::Joypad => 4,
         };
         self.iflag |= 1 << if_bit;
+    }
+
+    // calculate mcycles until next event
+    pub fn mcycles_until_event(&self) -> u8 {
+        ((self.until_event - self.pending) / 4 + 1) as u8
+    }
+
+    // match peripheral ranges (need to catch up when cpu needs to access a peripheral)
+    #[inline]
+    pub fn needs_catch_up(&self, addr: u16) -> bool {
+        matches!(addr, 0x8000..=0x9FFF | 0xFE00..=0xFE9F | 0xFF00..=0xFF7F)
     }
 }
 
@@ -124,6 +157,10 @@ impl Mem for Bus {
     }
 
     fn write(&mut self, addr: u16, val: u8) {
+        // force a catch up on the next step
+        if matches!(addr, 0xFF00..=0xFF7F) {
+            self.until_event = 0;
+        }
         match addr {
             // cartridge rom
             0x0000..=0x7FFF => self.cartridge.write(addr, val),

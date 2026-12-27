@@ -15,9 +15,9 @@ impl Cpu {
 
     pub(super) fn stack_pop16(&mut self, mem: &mut Bus) -> u16 {
         // pop from stack (low first then high)
-        let low = mem.read(self.regs.sp);
+        let low = self.read_cycle(mem, self.regs.sp);
         self.regs.sp = self.regs.sp.wrapping_add(1);
-        let high = mem.read(self.regs.sp);
+        let high = self.read_cycle(mem, self.regs.sp);
         self.regs.sp = self.regs.sp.wrapping_add(1);
 
         // merge high and low

@@ -7,6 +7,10 @@ impl Cpu {
         self.mcycle += 1;
         // step the bus by 4 tcycles
         mem.step(4);
+        // peripherals may be behind, catch up before accessing them
+        if mem.needs_catch_up(addr) {
+            mem.catch_up();
+        }
 
         mem.read(addr)
     }
@@ -17,6 +21,10 @@ impl Cpu {
         self.mcycle += 1;
         // step the bus by 4 tcycles
         mem.step(4);
+        // peripherals may be behind, catch up before accessing them
+        if mem.needs_catch_up(addr) {
+            mem.catch_up();
+        }
 
         mem.write(addr, val);
     }

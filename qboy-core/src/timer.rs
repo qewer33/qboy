@@ -18,7 +18,7 @@ impl Timer {
     #[inline]
     pub fn step(&mut self, tcycles: u16) {
         // if enable bit off
-        if (self.tac >> 2) & 1 == 0 {
+        if !self.tac_en() {
             // increment internal counter
             self.cnt = self.cnt.wrapping_add(tcycles);
             return;
@@ -63,6 +63,25 @@ impl Timer {
         }
 
         self.p_bit = c_bit;
+    }
+
+    pub fn cycles_until_event(&self) -> u16 {
+        if !self.tac_en() {
+            456
+        } else {
+            let period = match self.tac & 0x03 {
+                0 => 1024,
+                1 => 16,
+                2 => 64,
+                3 => 256,
+                _ => unreachable!(),
+            };
+            period - (self.cnt % period) - 4
+        }
+    }
+
+    fn tac_en(&self) -> bool {
+        (self.tac >> 2) & 1 != 0
     }
 }
 
