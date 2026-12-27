@@ -6,7 +6,6 @@ use crate::{bus::Interrupt, mem::Mem};
 #[derive(Default)]
 pub struct Timer {
     pub irq: Option<Interrupt>, // interrupt flag
-    pub div: u8,
     pub tima: u8,
     pub tma: u8,
     pub tac: u8,
@@ -16,11 +15,9 @@ pub struct Timer {
 
 impl Timer {
     pub fn step(&mut self, tcycles: u16) {
-        for _ in 0..tcycles {
+        for _ in 0..(tcycles / 4) {
             // increment internal counter
-            self.cnt = self.cnt.wrapping_add(1);
-            // get the upper byte to div
-            self.div = (self.cnt >> 8) as u8;
+            self.cnt = self.cnt.wrapping_add(4);
             // handle falling edge
             self.update_edge();
         }
@@ -57,7 +54,7 @@ impl Timer {
 impl Mem for Timer {
     fn read(&self, addr: u16) -> u8 {
         match addr {
-            0xFF04 => self.div,
+            0xFF04 => (self.cnt >> 8) as u8,
             0xFF05 => self.tima,
             0xFF06 => self.tma,
             0xFF07 => self.tac | 0xF8,
@@ -69,7 +66,6 @@ impl Mem for Timer {
         match addr {
             0xFF04 => {
                 self.cnt = 0;
-                self.div = 0;
                 self.update_edge();
             }
             0xFF05 => self.tima = val,
