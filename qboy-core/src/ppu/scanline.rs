@@ -21,29 +21,45 @@ impl Ppu {
         let bg_y = self.ly.wrapping_add(self.scy) as usize; // vertical scroll offset
         let tile_row = bg_y / 8; // row of the tile data
         let pixel_row = bg_y % 8; // row of the pixel
+        let map_base = (self.lcdc_bg_tilemap() - VRAM_OFFSET) as usize;
+        let unsigned_addr_mode = (self.lcdc >> 4) & 1 == 1;
+        let fbuf_base = self.ly as usize * 160;
+
+        // define tile bytes early
+        let mut lbyte = 0;
+        let mut hbyte = 0;
+
+        // calculate shade palette
+        let palette = [
+            self.apply_palette(self.bgp, 0),
+            self.apply_palette(self.bgp, 1),
+            self.apply_palette(self.bgp, 2),
+            self.apply_palette(self.bgp, 3),
+        ];
 
         for x in 0..DISPLAY_WIDTH {
             // calculate horizontal scroll offsets
             let bg_x = (x as u8).wrapping_add(self.scx);
 
-            // get tile from the tilemap
-            let tile_col = (bg_x / 8) as usize;
-            let map_index = tile_row * 32 + tile_col;
+            // only lookup tile bytes when new tile
+            if x == 0 || bg_x % 8 == 0 {
+                // get tile from the tilemap
+                let tile_col = (bg_x / 8) as usize;
+                let map_index = tile_row * 32 + tile_col;
 
-            let map_base = (self.lcdc_bg_tilemap() - VRAM_OFFSET) as usize;
-            let tile_id = self.vram[map_base + map_index];
+                let tile_id = self.vram[map_base + map_index];
 
-            // get addressing mode from lcdc bit 4
-            // ref: https://gbdev.io/pandocs/Tile_Data.html
-            let unsigned_addr_mode = (self.lcdc >> 4) & 1 == 1;
-            let tile_addr = if unsigned_addr_mode {
-                (tile_id as u16 * 16) as usize
-            } else {
-                (0x1000 + (tile_id as i8) as i16 * 16) as usize
-            };
+                // get addressing mode from lcdc bit 4
+                // ref: https://gbdev.io/pandocs/Tile_Data.html
+                let tile_addr = if unsigned_addr_mode {
+                    (tile_id as u16 * 16) as usize
+                } else {
+                    (0x1000 + (tile_id as i8) as i16 * 16) as usize
+                };
 
-            let lbyte = self.vram[tile_addr + pixel_row * 2];
-            let hbyte = self.vram[tile_addr + pixel_row * 2 + 1];
+                lbyte = self.vram[tile_addr + pixel_row * 2];
+                hbyte = self.vram[tile_addr + pixel_row * 2 + 1];
+            }
 
             // get pixel color from the tile
             let bit_pos = 7 - bg_x % 8; // 7 - col
@@ -52,11 +68,11 @@ impl Ppu {
             let color_id = (hbit << 1) | lbit;
 
             // map color id to palette
-            let shade = self.apply_palette(self.bgp, color_id);
+            let shade = palette[color_id as usize];
             // set pixel color id in output array
             bg_line[x] = color_id;
             // set pixel shade in framebuffer
-            self.framebuf[self.ly as usize * 160 + x] = shade;
+            self.framebuf[fbuf_base + x] = shade;
         }
 
         bg_line
@@ -71,6 +87,21 @@ impl Ppu {
         // these values are fixed for each line
         let tile_row = self.window_line / 8; // row of the tile data
         let pixel_row = self.window_line % 8; // row of the pixel
+        let map_base = (self.lcdc_window_tilemap() - VRAM_OFFSET) as usize;
+        let unsigned_addr_mode = (self.lcdc >> 4) & 1 == 1;
+        let fbuf_base = self.ly as usize * 160;
+
+        // define tile bytes early
+        let mut lbyte = 0;
+        let mut hbyte = 0;
+
+        // calculate shade palette
+        let palette = [
+            self.apply_palette(self.bgp, 0),
+            self.apply_palette(self.bgp, 1),
+            self.apply_palette(self.bgp, 2),
+            self.apply_palette(self.bgp, 3),
+        ];
 
         for x in 0..DISPLAY_WIDTH {
             // continue if pixel not visible
@@ -80,24 +111,25 @@ impl Ppu {
             // apply offset to wx
             let bg_x = x + 7 - self.wx as usize;
 
-            // get tile from the tilemap
-            let tile_col = (bg_x / 8) as usize;
-            let map_index = tile_row * 32 + tile_col;
+            // only lookup tile bytes when new tile
+            if x == 0 || bg_x % 8 == 0 {
+                // get tile from the tilemap
+                let tile_col = (bg_x / 8) as usize;
+                let map_index = tile_row * 32 + tile_col;
 
-            let map_base = (self.lcdc_window_tilemap() - VRAM_OFFSET) as usize;
-            let tile_id = self.vram[map_base + map_index];
+                let tile_id = self.vram[map_base + map_index];
 
-            // get addressing mode from lcdc bit 4
-            // ref: https://gbdev.io/pandocs/Tile_Data.html
-            let unsigned_addr_mode = (self.lcdc >> 4) & 1 == 1;
-            let tile_addr = if unsigned_addr_mode {
-                (tile_id as u16 * 16) as usize
-            } else {
-                (0x1000 + (tile_id as i8) as i16 * 16) as usize
-            };
+                // get addressing mode from lcdc bit 4
+                // ref: https://gbdev.io/pandocs/Tile_Data.html
+                let tile_addr = if unsigned_addr_mode {
+                    (tile_id as u16 * 16) as usize
+                } else {
+                    (0x1000 + (tile_id as i8) as i16 * 16) as usize
+                };
 
-            let lbyte = self.vram[tile_addr + pixel_row * 2];
-            let hbyte = self.vram[tile_addr + pixel_row * 2 + 1];
+                lbyte = self.vram[tile_addr + pixel_row * 2];
+                hbyte = self.vram[tile_addr + pixel_row * 2 + 1];
+            }
 
             // get pixel color from the tile
             let bit_pos = 7 - bg_x % 8; // 7 - col
@@ -106,11 +138,11 @@ impl Ppu {
             let color_id = (hbit << 1) | lbit;
 
             // map color id to palette
-            let shade = self.apply_palette(self.bgp, color_id);
+            let shade = palette[color_id as usize];
             // set pixel color id in background line array
             bg_line[x] = color_id;
             // set pixel shade in framebuffer
-            self.framebuf[self.ly as usize * 160 + x] = shade;
+            self.framebuf[fbuf_base + x] = shade;
         }
 
         // increment window line if window was on screen
@@ -125,9 +157,6 @@ impl Ppu {
         }
 
         let (sprites, sprite_count) = self.sprite_select();
-
-        // track pixels that shuld be behind bg
-        let mut behind_bg: [bool; DISPLAY_WIDTH] = [false; DISPLAY_WIDTH];
 
         // loop in reverse so highest priority draws last
         for (_, s) in sprites[..sprite_count].iter().rev() {
@@ -154,6 +183,15 @@ impl Ppu {
             let lbyte = self.vram[sprite_addr + row as usize * 2];
             let hbyte = self.vram[sprite_addr + row as usize * 2 + 1];
 
+            // calculate shade palette
+            let plt = if dmg_plt { self.obp1 } else { self.obp0 };
+            let palette = [
+                self.apply_palette(plt, 0),
+                self.apply_palette(plt, 1),
+                self.apply_palette(plt, 2),
+                self.apply_palette(plt, 3),
+            ];
+
             // each col in sprite
             for col in 0..8 {
                 let scr_x = x as i32 - 8 + col;
@@ -173,23 +211,14 @@ impl Ppu {
                     continue;
                 }
 
-                // flag behind bg if bg priority
-                behind_bg[scr_x as usize] = priority;
-
-                // get palette from attr
-                let plt = if dmg_plt { self.obp1 } else { self.obp0 };
-                let shade = self.apply_palette(plt, color_id);
+                // set sprite or bg shade based on priority
+                let shade = if priority && bg_line[scr_x as usize] != 0 {
+                    self.apply_palette(self.bgp, bg_line[scr_x as usize])
+                } else {
+                    palette[color_id as usize]
+                };
                 // set pixel shade in framebuffer
                 self.framebuf[self.ly as usize * 160 + scr_x as usize] = shade;
-            }
-        }
-
-        // bg priority pass
-        for x in 0..DISPLAY_WIDTH {
-            if behind_bg[x] && bg_line[x] != 0 {
-                let shade = self.apply_palette(self.bgp, bg_line[x]);
-                // set pixel shade in framebuffer
-                self.framebuf[self.ly as usize * 160 + x] = shade;
             }
         }
     }
