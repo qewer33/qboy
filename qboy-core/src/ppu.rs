@@ -67,6 +67,8 @@ impl Default for Ppu {
 }
 
 impl Ppu {
+    // inline PPU fast path (early returns)
+    #[inline]
     pub fn step(&mut self, tcycles: u16) {
         if !self.lcd_on {
             return;
@@ -77,6 +79,12 @@ impl Ppu {
             return;
         }
 
+        self.step_events(tcycles);
+    }
+
+    // the actual step function not inlined
+    #[inline(never)]
+    fn step_events(&mut self, tcycles: u16) {
         for _ in 0..(tcycles / 4) {
             // store previous mode
             let pmode = self.mode;
