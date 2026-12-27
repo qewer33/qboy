@@ -14,7 +14,22 @@ pub struct Timer {
 }
 
 impl Timer {
+    // inline early return
+    #[inline]
     pub fn step(&mut self, tcycles: u16) {
+        // if enable bit off
+        if (self.tac >> 2) & 1 == 0 {
+            // increment internal counter
+            self.cnt = self.cnt.wrapping_add(tcycles);
+            return;
+        }
+
+        self.step_events(tcycles);
+    }
+
+    // the actual step function not inlined
+    #[inline(never)]
+    fn step_events(&mut self, tcycles: u16) {
         for _ in 0..(tcycles / 4) {
             // increment internal counter
             self.cnt = self.cnt.wrapping_add(4);

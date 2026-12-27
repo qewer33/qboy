@@ -67,7 +67,7 @@ impl Default for Ppu {
 }
 
 impl Ppu {
-    // inline PPU fast path (early returns)
+    // inline early return
     #[inline]
     pub fn step(&mut self, tcycles: u16) {
         if !self.lcd_on {
