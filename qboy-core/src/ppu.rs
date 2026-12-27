@@ -28,6 +28,7 @@ pub struct Ppu {
     pub wx: u8,
     pub wy: u8,
     dots: u16,
+    next_dots: u16, // holds the dot count of the next even
     vram: [u8; 0x2000],
     pub oam: [u8; 0xA0],
     stat_line: bool,
@@ -53,6 +54,7 @@ impl Default for Ppu {
             obp0: 0,
             obp1: 0,
             dots: 0,
+            next_dots: 0,
             wx: 0,
             wy: 0,
             vram: [0; 0x2000],
@@ -70,6 +72,11 @@ impl Ppu {
             return;
         }
 
+        if self.dots + tcycles <= self.next_dots {
+            self.dots += tcycles;
+            return;
+        }
+
         for _ in 0..(tcycles / 4) {
             // store previous mode
             let pmode = self.mode;
@@ -82,11 +89,7 @@ impl Ppu {
             }
 
             // raise stat interrupt on stat line rising edge
-            let new_stat_line = self.calc_stat_line();
-            if new_stat_line && !self.stat_line {
-                self.irq.1 = Some(Interrupt::Stat);
-            }
-            self.stat_line = new_stat_line;
+            self.update_stat_line();
 
             // draw scanline at end of drawing mode
             if self.mode == PpuMode::HBlank && pmode == PpuMode::DrawPixels {
@@ -96,6 +99,14 @@ impl Ppu {
             // increment dot counter
             self.dots += 4;
         }
+
+        self.next_dots = match self.dots {
+            0 => 0,
+            1..=80 => 80,
+            81..=252 => 252,
+            253..=456 => 456,
+            _ => 0,
+        };
     }
 }
 
@@ -183,6 +194,7 @@ impl Mem for Ppu {
                     self.ly = 0;
                     self.mode = PpuMode::HBlank;
                     self.dots = 0;
+                    self.next_dots = 0;
                     self.stat_line = false;
                     self.window_line = 0;
                     self.window_flag = false;
@@ -192,13 +204,17 @@ impl Mem for Ppu {
             0xFF41 => {
                 let bottom_bits = self.stat & 0x07;
                 self.stat = (val & 0x78) | bottom_bits;
+                self.update_stat_line();
             }
             // scy
             0xFF42 => self.scy = val,
             // scx
             0xFF43 => self.scx = val,
             // lyc
-            0xFF45 => self.lyc = val,
+            0xFF45 => {
+                self.lyc = val;
+                self.update_stat_line();
+            }
             // bgp
             0xFF47 => self.bgp = val,
             // obp0

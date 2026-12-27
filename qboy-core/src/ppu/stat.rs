@@ -1,8 +1,20 @@
-use crate::ppu::{Ppu, mode::PpuMode};
+use crate::{bus::Interrupt, ppu::{Ppu, mode::PpuMode}};
 
 impl Ppu {
     // stat helpers
     // ref: https://gbdev.io/pandocs/STAT.html#ff41--stat-lcd-status
+
+    pub(super) fn update_stat_line(&mut self) {
+        if !self.lcd_on {
+            return;
+        }
+        
+        let new_stat_line = self.calc_stat_line();
+        if new_stat_line && !self.stat_line {
+            self.irq.1 = Some(Interrupt::Stat);
+        }
+        self.stat_line = new_stat_line;
+    }
 
     pub(super) fn calc_stat_line(&self) -> bool {
         (self.stat_ly_lyc() && self.ly == self.lyc)
