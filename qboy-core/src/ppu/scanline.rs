@@ -124,13 +124,13 @@ impl Ppu {
             return;
         }
 
-        let sprites = self.sprite_select();
+        let (sprites, sprite_count) = self.sprite_select();
 
         // track pixels that shuld be behind bg
         let mut behind_bg: [bool; DISPLAY_WIDTH] = [false; DISPLAY_WIDTH];
 
         // loop in reverse so highest priority draws last
-        for (_, s) in sprites.iter().rev() {
+        for (_, s) in sprites[..sprite_count].iter().rev() {
             let y = s[0];
             let x = s[1];
             let mut id = s[2];
@@ -194,8 +194,9 @@ impl Ppu {
         }
     }
 
-    pub(super) fn sprite_select(&self) -> Vec<(u8, [u8; 4])> {
-        let mut sprites = vec![];
+    pub(super) fn sprite_select(&self) -> ([(u8, [u8; 4]); 10], usize) {
+        let mut sprites: [(u8, [u8; 4]); 10] = [(0, [0; 4]); 10];
+        let mut count = 0;
 
         // go through each oam entry
         for i in 0..40 {
@@ -205,7 +206,7 @@ impl Ppu {
 
             // add to out vec if on line
             if scr_y <= (self.ly as i32) && (self.ly as i32) < scr_y + self.lcdc_obj_size() as i32 {
-                sprites.push((
+                sprites[count] = (
                     i as u8,
                     [
                         self.oam[start_addr],
@@ -213,19 +214,20 @@ impl Ppu {
                         self.oam[start_addr + 2],
                         self.oam[start_addr + 3],
                     ],
-                ));
+                );
+                count += 1;
             }
 
             // stop at 10
-            if sprites.len() == 10 {
+            if count == 10 {
                 break;
             }
         }
 
-        // sort by sprite x to emulate oam order priority
-        sprites.sort_by(|a, b| a.1[1].cmp(&b.1[1]));
+        // sort by sprite x and index to emulate oam order priority
+        sprites[..count].sort_unstable_by_key(|(i, s)| (s[1], *i));
 
-        sprites
+        (sprites, count)
     }
 
     pub(super) fn apply_palette(&self, plt: u8, id: u8) -> u8 {

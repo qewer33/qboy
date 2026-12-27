@@ -66,34 +66,34 @@ impl Default for Ppu {
 
 impl Ppu {
     pub fn step(&mut self, tcycles: u16) {
-        if self.lcd_on {
-            for _ in 0..tcycles {
-                // store previous mode
-                let pmode = self.mode;
-                // mode switch
-                self.switch_mode();
-
-                // raise vblank interrupt when entering vblank
-                if self.mode == PpuMode::VBlank && pmode != self.mode {
-                    self.irq.0 = Some(Interrupt::VBlank);
-                }
-
-                // raise stat interrupt on stat line rising edge
-                let new_stat_line = self.calc_stat_line();
-                if new_stat_line && !self.stat_line {
-                    self.irq.1 = Some(Interrupt::Stat);
-                }
-                self.stat_line = new_stat_line;
-
-                // draw scanline at end of drawing mode
-                if self.mode == PpuMode::HBlank && pmode == PpuMode::DrawPixels {
-                    self.draw_scanline();
-                }
-
-                // increment dot counter
-                self.dots += 1;
-            }
+        if !self.lcd_on {
+            return;
         }
+
+        // store previous mode
+        let pmode = self.mode;
+        // mode switch
+        self.switch_mode();
+
+        // raise vblank interrupt when entering vblank
+        if self.mode == PpuMode::VBlank && pmode != self.mode {
+            self.irq.0 = Some(Interrupt::VBlank);
+        }
+
+        // raise stat interrupt on stat line rising edge
+        let new_stat_line = self.calc_stat_line();
+        if new_stat_line && !self.stat_line {
+            self.irq.1 = Some(Interrupt::Stat);
+        }
+        self.stat_line = new_stat_line;
+
+        // draw scanline at end of drawing mode
+        if self.mode == PpuMode::HBlank && pmode == PpuMode::DrawPixels {
+            self.draw_scanline();
+        }
+
+        // increment dot counter
+        self.dots += tcycles;
     }
 }
 
