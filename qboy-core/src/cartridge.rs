@@ -24,6 +24,8 @@ pub struct MBC {
     pub battery: bool,
     pub timer: bool,
     pub rumble: bool,
+    rom_low: usize,
+    rom_high: usize,
 }
 
 impl MBC {
@@ -145,6 +147,11 @@ impl MBC {
         };
     }
 
+    fn update_rom_low_high(&mut self, rom_len: usize) {
+        self.rom_low = self.translate_rom(0x0000, rom_len);
+        self.rom_high = self.translate_rom(0x4000, rom_len);
+    }
+
     /// handle translation of exRAM reads according to the MBC, returns optional exRAM index
     fn translate_exram(&self, addr: u16, ram_len: usize) -> Option<usize> {
         if ram_len == 0 {
@@ -193,12 +200,16 @@ impl Default for Cartridge {
 }
 
 impl Mem for Cartridge {
+    #[inline]
     fn read(&self, addr: u16) -> u8 {
         match addr {
             // read from ROM
             0x0000..=0x7FFF => {
-                let index = self.mbc.translate_rom(addr, self.rom.len());
-                self.rom[index]
+                if addr < 0x4000 {
+                    self.rom[self.mbc.rom_low + addr as usize]
+                } else {
+                    self.rom[self.mbc.rom_high + (addr as usize - 0x4000)]
+                }
             }
             // read from exRAM
             0xA000..=0xBFFF => {
@@ -217,6 +228,7 @@ impl Mem for Cartridge {
             // write to MBC
             0x0000..=0x7FFF => {
                 self.mbc.write_control(addr, val);
+                self.mbc.update_rom_low_high(self.rom.len());
             }
             // write to exRAM
             0xA000..=0xBFFF => {
@@ -241,7 +253,8 @@ impl Cartridge {
         }
 
         // read MBC type
-        let mbc = MBC::from_byte(bytes[0x0147])?;
+        let mut mbc = MBC::from_byte(bytes[0x0147])?;
+        mbc.update_rom_low_high(bytes.len());
 
         // read exram size
         let exram_size = if mbc.ram {
