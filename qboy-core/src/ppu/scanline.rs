@@ -25,10 +25,6 @@ impl Ppu {
         let unsigned_addr_mode = (self.lcdc >> 4) & 1 == 1;
         let fbuf_base = self.ly as usize * 160;
 
-        // define tile bytes early
-        let mut lbyte = 0;
-        let mut hbyte = 0;
-
         // calculate shade palette
         let palette = [
             self.apply_palette(self.bgp, 0),
@@ -36,6 +32,12 @@ impl Ppu {
             self.apply_palette(self.bgp, 2),
             self.apply_palette(self.bgp, 3),
         ];
+
+        let row = &mut self.framebuf[fbuf_base..fbuf_base + DISPLAY_WIDTH];
+
+        // define tile bytes early
+        let mut lbyte = 0;
+        let mut hbyte = 0;
 
         for x in 0..DISPLAY_WIDTH {
             // calculate horizontal scroll offsets
@@ -72,7 +74,7 @@ impl Ppu {
             // set pixel color id in output array
             bg_line[x] = color_id;
             // set pixel shade in framebuffer
-            self.framebuf[fbuf_base + x] = shade;
+            row[x] = shade
         }
 
         bg_line

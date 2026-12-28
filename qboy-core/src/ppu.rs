@@ -31,9 +31,11 @@ pub struct Ppu {
     next_dots: u16, // holds the dot count of the next even
     vram: [u8; 0x2000],
     pub oam: [u8; 0xA0],
+    line: u8, // the actual line (for ly 153 quirk)
     stat_line: bool,
     window_line: usize,
     window_flag: bool,
+    draw_duration: u16, // mode 3 duration
 }
 
 impl Default for Ppu {
@@ -59,9 +61,11 @@ impl Default for Ppu {
             wy: 0,
             vram: [0; 0x2000],
             oam: [0; 0xA0],
+            line: 0,
             stat_line: false,
             window_line: 0,
             window_flag: false,
+            draw_duration: 172,
         }
     }
 }
@@ -113,12 +117,20 @@ impl Ppu {
             self.dots += 4;
         }
 
-        self.next_dots = match self.dots {
-            0 => 0,
-            1..=80 => 80,
-            81..=252 => 252,
-            253..=456 => 456,
-            _ => 0,
+        let hblank_start = 80 + self.draw_duration;
+
+        self.next_dots = if self.dots == 0 {
+            0
+        } else if self.line == 153 && self.dots <= 4 {
+            4 // ly line 153 quirk
+        } else if self.dots <= 80 {
+            80
+        } else if self.dots <= hblank_start {
+            hblank_start
+        } else if self.dots <= 456 {
+            456
+        } else {
+            0
         };
     }
 
@@ -213,6 +225,7 @@ impl Mem for Ppu {
                     self.framebuf.fill(0);
                     // reset to top of frame
                     self.ly = 0;
+                    self.line = 0;
                     self.mode = PpuMode::HBlank;
                     self.dots = 0;
                     self.next_dots = 0;
@@ -223,6 +236,10 @@ impl Mem for Ppu {
             }
             // stat
             0xFF41 => {
+                // spurious hardware quirk interrupt
+                self.stat |= 0x78;
+                self.update_stat_line();
+                // correct interrupt
                 let bottom_bits = self.stat & 0x07;
                 self.stat = (val & 0x78) | bottom_bits;
                 self.update_stat_line();

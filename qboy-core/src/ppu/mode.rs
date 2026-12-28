@@ -32,23 +32,27 @@ impl PpuMode {
 
 impl Ppu {
     pub(super) fn switch_mode(&mut self) {
-        let draw_duration = 172;
-
         // next line
         if self.dots >= 456 {
             // advance line
-            self.ly = self.ly.wrapping_add(1);
+            self.line = self.line.wrapping_add(1);
             // reset dots
             self.dots = 0;
 
             // fire frame ready at 144
-            if self.ly == 144 {
+            if self.line == 144 {
                 self.frame_ready = true;
             }
             // reset ly at 154
-            if self.ly == 154 {
-                self.ly = 0;
+            if self.line == 154 {
+                self.line = 0;
             }
+        }
+
+        // line 153 ly quirk
+        self.ly = self.line;
+        if self.line == 153 && self.dots >= 4 {
+            self.ly = 0;
         }
 
         // window check on line start
@@ -60,7 +64,7 @@ impl Ppu {
 
         // mode evaluation
         // vblank
-        if self.ly > 143 {
+        if self.line > 143 {
             self.mode = PpuMode::VBlank;
             // reset window flag and line at the start of frame
             self.window_line = 0;
@@ -70,12 +74,31 @@ impl Ppu {
             if self.dots < 80 {
                 self.mode = PpuMode::OAMScan;
             }
-            // pixel drawing
-            if (80..(80 + draw_duration)).contains(&self.dots) {
+            // pixel drawing (mode 3)
+            if (80..(80 + self.draw_duration)).contains(&self.dots) {
                 self.mode = PpuMode::DrawPixels;
+
+                // calculate draw duration (mode 3 length)
+                if self.dots == 80 {
+                    self.draw_duration = 172 + (self.scx % 8) as u16;
+                    if self.lcdc_bg_en()
+                        && self.lcdc_window_en()
+                        && self.window_flag
+                        && self.wx < 167
+                    {
+                        self.draw_duration += 6; // plus 6 if window on this line
+                    }
+                    // plus 8 for each sprite
+                    if self.lcdc_obj_en() {
+                        let (_, sprite_count) = self.sprite_select();
+                        self.draw_duration += sprite_count as u16 * 8;
+                    }
+                    // round to multiple of 4
+                    self.draw_duration = self.draw_duration.next_multiple_of(4);
+                }
             }
             // hblank
-            if ((80 + draw_duration)..456).contains(&self.dots) {
+            if ((80 + self.draw_duration)..456).contains(&self.dots) {
                 self.mode = PpuMode::HBlank;
             }
         }

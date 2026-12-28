@@ -104,8 +104,6 @@ impl Cpu {
 
     #[inline(never)]
     fn service_interrupt(&mut self, pending: u8, mem: &mut Bus) {
-        let bit = pending.trailing_zeros(); // lowest bit is highest priority
-        mem.write(0xFF0F, mem.iflag & !(1 << bit)); // clear interrupt flag
         self.ime = false;
 
         let ret = if self.halt_bug {
@@ -115,8 +113,31 @@ impl Cpu {
         } else {
             self.regs.pc
         };
-        self.stack_push16(mem, ret);
-        self.regs.pc = 0x0040 + (bit as u16) * 8; // 40, 48, 50, 58, 60
+
+        self.pass_mcycles(2, mem);
+
+        // push high byte of pc
+        self.regs.sp = self.regs.sp.wrapping_sub(1);
+        self.write_cycle(mem, self.regs.sp, (ret >> 8) as u8);
+
+        // read ie between the two pushes
+        let temp_ie = mem.ie;
+
+        // push low byte of pc
+        self.regs.sp = self.regs.sp.wrapping_sub(1);
+        self.write_cycle(mem, self.regs.sp, ret as u8);
+
+        // calculate pending again, higher priority interrupt may have arrived
+        let pending = temp_ie & mem.iflag & 0x1F;
+
+        if pending == 0 {
+            // interrupt got cancelled
+            self.regs.pc = 0x0000;
+        } else {
+            let bit = pending.trailing_zeros(); // lowest bit is highest priority
+            mem.iflag &= !(1 << bit); // clear interrupt flag
+            self.regs.pc = 0x0040 + (bit as u16) * 8; // 40, 48, 50, 58, 60
+        }
         self.ensure_mcycles(5, mem);
     }
 
