@@ -59,15 +59,21 @@ impl Ppu {
                     (0x1000 + (tile_id as i8) as i16 * 16) as usize
                 };
 
+                // get lbyte & hbyte and shift them by col
                 lbyte = self.vram[tile_addr + pixel_row * 2];
+                lbyte = lbyte << (bg_x % 8);
                 hbyte = self.vram[tile_addr + pixel_row * 2 + 1];
+                hbyte = hbyte << (bg_x % 8);
             }
 
             // get pixel color from the tile
-            let bit_pos = 7 - bg_x % 8; // 7 - col
-            let lbit = (lbyte >> bit_pos) & 1;
-            let hbit = (hbyte >> bit_pos) & 1;
+            let lbit = lbyte >> 7;
+            let hbit = hbyte >> 7;
             let color_id = (hbit << 1) | lbit;
+
+            // next color
+            lbyte = lbyte << 1;
+            hbyte = hbyte << 1;
 
             // map color id to palette
             let shade = palette[color_id as usize];
@@ -130,14 +136,19 @@ impl Ppu {
                 };
 
                 lbyte = self.vram[tile_addr + pixel_row * 2];
+                lbyte = lbyte << (bg_x % 8);
                 hbyte = self.vram[tile_addr + pixel_row * 2 + 1];
+                hbyte = hbyte << (bg_x % 8);
             }
 
             // get pixel color from the tile
-            let bit_pos = 7 - bg_x % 8; // 7 - col
-            let lbit = (lbyte >> bit_pos) & 1;
-            let hbit = (hbyte >> bit_pos) & 1;
+            let lbit = lbyte >> 7;
+            let hbit = hbyte >> 7;
             let color_id = (hbit << 1) | lbit;
+
+            // next color
+            lbyte = lbyte << 1;
+            hbyte = hbyte << 1;
 
             // map color id to palette
             let shade = palette[color_id as usize];
@@ -158,10 +169,8 @@ impl Ppu {
             return;
         }
 
-        let (sprites, sprite_count) = self.sprite_select();
-
         // loop in reverse so highest priority draws last
-        for (_, s) in sprites[..sprite_count].iter().rev() {
+        for (_, s) in self.line_sprites[..self.line_sprite_count].iter().rev() {
             let y = s[0];
             let x = s[1];
             let mut id = s[2];

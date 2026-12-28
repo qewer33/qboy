@@ -31,7 +31,9 @@ pub struct Ppu {
     next_dots: u16, // holds the dot count of the next even
     vram: [u8; 0x2000],
     pub oam: [u8; 0xA0],
-    line: u8, // the actual line (for ly 153 quirk)
+    line: u8,                          // the actual line (for ly 153 quirk)
+    line_sprites: [(u8, [u8; 4]); 10], // sprites on the line
+    line_sprite_count: usize,          // sprite count on the line
     stat_line: bool,
     window_line: usize,
     window_flag: bool,
@@ -62,6 +64,8 @@ impl Default for Ppu {
             vram: [0; 0x2000],
             oam: [0; 0xA0],
             line: 0,
+            line_sprites: [(0, [0; 4]); 10],
+            line_sprite_count: 0,
             stat_line: false,
             window_line: 0,
             window_flag: false,

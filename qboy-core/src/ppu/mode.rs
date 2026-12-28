@@ -90,8 +90,10 @@ impl Ppu {
                     }
                     // plus 8 for each sprite
                     if self.lcdc_obj_en() {
-                        let (_, sprite_count) = self.sprite_select();
-                        self.draw_duration += sprite_count as u16 * 8;
+                        (self.line_sprites, self.line_sprite_count) = self.sprite_select();
+                        self.draw_duration += self.line_sprite_count as u16 * 8;
+                    } else {
+                        self.line_sprite_count = 0;
                     }
                     // round to multiple of 4
                     self.draw_duration = self.draw_duration.next_multiple_of(4);
