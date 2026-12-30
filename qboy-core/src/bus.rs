@@ -23,8 +23,8 @@ pub struct Bus {
     pub joypad: Joypad,
     pub ie: u8,    // interrupt enable register
     pub iflag: u8, // interrupt flag register
-    wram: [u8; 0x2000],
-    hram: [u8; 0x7F],
+    wram: Box<[u8; 0x2000]>,
+    hram: Box<[u8; 0x7F]>,
     temp_io: [u8; 0x80], // temp IO register
     pending: u16,        // cycles passed but not yet given to the peripherals
     until_event: u16,    // cycles we can wait before a peripheral does something
@@ -39,8 +39,8 @@ impl Default for Bus {
             serial: Serial::default(),
             timer: Timer::default(),
             joypad: Joypad::default(),
-            wram: [0; 0x2000],
-            hram: [0; 0x7F],
+            wram: Box::new([0; 0x2000]),
+            hram: Box::new([0; 0x7F]),
             ie: 0,
             iflag: 0,
             temp_io: [0; 0x80],

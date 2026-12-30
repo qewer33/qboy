@@ -12,7 +12,7 @@ const VRAM_OFFSET: u16 = 0x8000;
 
 pub struct Ppu {
     pub irq: (Option<Interrupt>, Option<Interrupt>), // interrupt flags (vblank & stat)
-    pub framebuf: [u8; DISPLAY_PIXELS],              // main framebuffer read by the frontend
+    pub framebuf: Box<[u8; DISPLAY_PIXELS]>,         // main framebuffer read by the frontend
     pub frame_ready: bool,                           // frame ready signal read by the frotnend
     pub lcd_on: bool,
     pub mode: PpuMode,
@@ -29,7 +29,7 @@ pub struct Ppu {
     pub wy: u8,
     dots: u16,
     next_dots: u16, // holds the dot count of the next even
-    vram: [u8; 0x2000],
+    vram: Box<[u8; 0x2000]>,
     pub oam: [u8; 0xA0],
     line: u8,                          // the actual line (for ly 153 quirk)
     line_sprites: [(u8, [u8; 4]); 10], // sprites on the line
@@ -44,7 +44,7 @@ impl Default for Ppu {
     fn default() -> Self {
         Self {
             irq: (None, None),
-            framebuf: [0; DISPLAY_PIXELS],
+            framebuf: Box::new([0; DISPLAY_PIXELS]),
             frame_ready: false,
             lcd_on: true,
             mode: PpuMode::OAMScan,
@@ -61,7 +61,7 @@ impl Default for Ppu {
             next_dots: 0,
             wx: 0,
             wy: 0,
-            vram: [0; 0x2000],
+            vram: Box::new([0; 0x2000]),
             oam: [0; 0xA0],
             line: 0,
             line_sprites: [(0, [0; 4]); 10],
