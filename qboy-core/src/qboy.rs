@@ -1,4 +1,5 @@
-use std::fmt::Display;
+use alloc::fmt::Display;
+use alloc::vec::Vec;
 
 use crate::{bus::Bus, cartridge::Cartridge, cpu::Cpu};
 
@@ -32,7 +33,7 @@ pub enum QBoyJoypadButton {
 }
 
 impl Display for QBoyErr {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut alloc::fmt::Formatter<'_>) -> alloc::fmt::Result {
         match self {
             QBoyErr::UnimplementedOpcode(opcode) => {
                 write!(f, "Unimplemented Opcode: 0x{:02X}", opcode)
@@ -98,7 +99,7 @@ impl QBoy {
     }
 
     pub fn audio_samples(&mut self) -> Vec<f32> {
-        std::mem::take(&mut self.bus.apu.samples)
+        core::mem::take(&mut self.bus.apu.samples)
     }
 
     pub fn serial_out(&self) -> Vec<u8> {
@@ -106,7 +107,7 @@ impl QBoy {
     }
 
     pub fn serial_flush(&mut self) {
-        self.bus.serial.out = vec![];
+        self.bus.serial.out = Vec::new();
     }
 
     pub fn press_joypad_button(&mut self, button: QBoyJoypadButton) {

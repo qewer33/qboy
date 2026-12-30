@@ -1,3 +1,5 @@
+use alloc::boxed::Box;
+
 use crate::{
     apu::Apu, cartridge::Cartridge, joypad::Joypad, mem::Mem, ppu::Ppu, serial::Serial,
     timer::Timer,

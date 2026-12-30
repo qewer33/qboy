@@ -81,7 +81,6 @@ impl eframe::App for QBoyApp {
             self.handle_input(ui);
             self.update_lcd(ui);
 
-            let samples = std::mem::take(&mut self.boy.bus.apu.samples);
             self.audio.push(self.boy.audio_samples());
 
             ui.request_repaint(); // continous mode
@@ -244,7 +243,7 @@ impl QBoyApp {
         if self.boy.bus.ppu.frame_ready {
             self.lcd.update_texture(
                 &ui,
-                self.boy.bus.ppu.framebuf,
+                *self.boy.bus.ppu.framebuf,
                 self.config.view.shade_themes[self.config.view.selected_theme].1,
             );
             self.boy.bus.ppu.frame_ready = false;

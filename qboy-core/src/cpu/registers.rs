@@ -1,3 +1,5 @@
+use alloc::string::String;
+
 use crate::{bus::Bus, cpu::Cpu, mem::Mem};
 
 /// DMG-CPU registers.
@@ -40,7 +42,7 @@ impl Registers {
     ///
     /// ref: https://github.com/robert/gameboy-doctor#3-log-the-state-of-your-cpu
     pub fn log_state<M: Mem>(&self, mem: &M) -> String {
-        format!(
+        alloc::format!(
             "A:{:02X} F:{:02X} B:{:02X} C:{:02X} D:{:02X} E:{:02X} H:{:02X} L:{:02X} SP:{:02X} PC:{:04X} PCMEM:{:02X},{:02X},{:02X},{:02X}",
             self.a,
             self.f,
@@ -60,9 +62,18 @@ impl Registers {
     }
 
     pub fn log_state_nomem(&self) -> String {
-        format!(
+        alloc::format!(
             "A:{:02X} F:{:02X} B:{:02X} C:{:02X} D:{:02X} E:{:02X} H:{:02X} L:{:02X} SP:{:02X} PC:{:04X}",
-            self.a, self.f, self.b, self.c, self.d, self.e, self.h, self.l, self.sp, self.pc
+            self.a,
+            self.f,
+            self.b,
+            self.c,
+            self.d,
+            self.e,
+            self.h,
+            self.l,
+            self.sp,
+            self.pc
         )
     }
 

@@ -1,3 +1,5 @@
+use alloc::vec::Vec;
+
 use crate::mem::Mem;
 
 #[derive(Default)]

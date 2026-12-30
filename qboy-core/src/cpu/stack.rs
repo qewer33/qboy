@@ -1,4 +1,4 @@
-use crate::{bus::Bus, cpu::Cpu, mem::Mem};
+use crate::{bus::Bus, cpu::Cpu};
 
 impl Cpu {
     pub(super) fn stack_push16(&mut self, mem: &mut Bus, val: u16) {

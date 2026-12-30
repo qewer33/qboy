@@ -1,3 +1,5 @@
+use alloc::vec::Vec;
+
 use crate::{
     apu::{noise_channel::NoiseChannel, square_channel::SquareChannel, wave_channel::WaveChannel},
     mem::Mem,

@@ -1,3 +1,7 @@
+use alloc::string::{String, ToString};
+use alloc::vec;
+use alloc::vec::Vec;
+
 use crate::{
     mem::Mem,
     qboy::{QBoyErr, QBoyResult},

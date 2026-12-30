@@ -1,4 +1,4 @@
-use crate::{bus::Bus, cpu::registers::Registers, mem::Mem, qboy::QBoyResult};
+use crate::{bus::Bus, cpu::registers::Registers, qboy::QBoyResult};
 
 mod alu;
 mod cycle;

@@ -1,3 +1,5 @@
+use alloc::boxed::Box;
+
 use crate::{bus::Interrupt, mem::Mem, ppu::mode::PpuMode};
 
 mod lcdc;
